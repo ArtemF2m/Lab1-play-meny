@@ -28,6 +28,7 @@
 #define ITEM_BIG_BODY   19 // O
 #define ITEM_SMALL_BODY 20 // 0
 #define ITEM_BERRIES 21 //
+#define ITEM_MEAT 22 // Мясо
 
 
 
@@ -38,8 +39,7 @@
 
 
 
-
-#define MAX_ITEMS    22
+#define MAX_ITEMS    23
 #define MAX_NAME_LEN 32
 
 

@@ -252,10 +252,22 @@ void campfire_loop(Player *player) {
         printf("Вы сидите у костра. Тепло...\n");
         printf("Время: %02d:00\n", g_hour);
         printf("Ваши статы: HP %d/%d | Стамина %d/%d\n", player->hp, player->max_hp, player->stamina, player->max_stamina);
+        
+        // Показываем, что есть в инвентаре для разделки
+        int small_count = 0, big_count = 0;
+        for (int i = 0; i < INV_SIZE; i++) {
+            if (player->inventory[i] == ITEM_SMALL_BODY) small_count++;
+            if (player->inventory[i] == ITEM_BIG_BODY) big_count++;
+        }
+        if (small_count > 0 || big_count > 0) {
+            printf("У вас есть туши: Маленьких (%d), Больших (%d)\n", small_count, big_count);
+        }
+
         printf("Костёр:\n");
         printf("   ^   \n");
         printf("   @   \n");
-        printf("Управление: [U] Выпить чай, [R] Отдохнуть (2 часа, +20 стамины), [Q] Вернуться на карту\n");
+        printf("Управление:\n");
+        printf("[U] Выпить чай, [R] Отдохнуть (2 часа, +20 стамины), [1] Разделать тушу, [Q] Вернуться на карту\n");
         printf("Ход: ");
 
         char buf[16];
@@ -274,6 +286,45 @@ void campfire_loop(Player *player) {
             player->stamina += 20;
             if (player->stamina > player->max_stamina) player->stamina = player->max_stamina;
             printf("Вы отдохнули. Прошло 2 часа. Стамина +20. Время: День %d, %02d:00\n", g_day, g_hour);
+        } else if (dir == '1') {
+            // ЛОГИКА РАЗДЕЛКИ
+            int found_body = -1;
+            int body_type = 0;
+            
+            // Ищем сначала большое тело, потом маленькое
+            for (int i = 0; i < INV_SIZE; i++) {
+                if (player->inventory[i] == ITEM_BIG_BODY) {
+                    found_body = i; body_type = ITEM_BIG_BODY; break;
+                }
+            }
+            if (found_body == -1) {
+                for (int i = 0; i < INV_SIZE; i++) {
+                    if (player->inventory[i] == ITEM_SMALL_BODY) {
+                        found_body = i; body_type = ITEM_SMALL_BODY; break;
+                    }
+                }
+            }
+
+            if (found_body != -1) {
+                int meat_amount = (body_type == ITEM_BIG_BODY) ? 3 : 1;
+                player->inventory[found_body] = ITEM_EMPTY; // Убираем тушу
+                
+                // Ищем слот для мяса
+                int slot = -1;
+                for (int i = 0; i < INV_SIZE; i++) {
+                    if (player->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                }
+                
+                if (slot != -1) {
+                    player->inventory[slot] = ITEM_MEAT;
+                    printf("Вы разделали %s тушу и получили %d мяса!\n", 
+                           (body_type == ITEM_BIG_BODY ? "большую" : "маленькую"), meat_amount);
+                } else {
+                    printf("Рюкзак полон! Мясо не влезло, туша пропала.\n");
+                }
+            } else {
+                printf("У вас нет туш для разделки!\n");
+            }
         } else {
             printf("Неизвестная команда.\n");
         }
