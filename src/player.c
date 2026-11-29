@@ -37,7 +37,7 @@ Player* player_create(void) {
 
     for (int i = 0; i < INV_SIZE; i++) p->inventory[i] = ITEM_EMPTY;
     p->inventory[0] = ITEM_PICKAXE; 
-    p->inventory[INV_SIZE - 1] = ITEM_TEA_BLACK; //ЧАААААААААААААААААААААААЙ
+    p->inventory[INV_SIZE - 1] = ITEM_TEA_BLACK;
 
     for (int i = 0; i < SLOT_COUNT; i++) {
         p->equip.item_id[i] = ITEM_EMPTY;
@@ -128,6 +128,7 @@ void player_print_card(const Player *p) {
     }
     printf("===============================\n");
 }
+
 void player_inventory_menu(Player *p) {
     int choice;
     while (1) {
@@ -136,7 +137,7 @@ void player_inventory_menu(Player *p) {
             printf("[%d] %s\n", i, g_item_names[p->inventory[i]]);
         }
         printf("[10] Выбросить предмет\n");
-        printf("[11] Использовать предмет (выпить чай)\n");
+        printf("[11] Использовать предмет (съесть/выпить)\n");
         printf("[0] Назад\n");
         printf("Выбор: ");
         
@@ -165,14 +166,22 @@ void player_inventory_menu(Player *p) {
             if (!read_int(&slot)) continue;
             if (slot >= 0 && slot < INV_SIZE) {
                 int item_id = p->inventory[slot];
+                
                 if (item_id == ITEM_EMPTY) {
                     printf("Слот пуст.\n");
-                } else if (item_id == ITEM_BERRIES) { // <--- НОВОЕ
+                } else if (item_id == ITEM_BERRIES) {
                     p->hp += 20;
                     if (p->hp > p->max_hp) p->hp = p->max_hp;
                     p->stamina += 10;
                     if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
                     printf("Вы съели ягоды. +20 HP, +10 стамины.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_MEAT) {
+                    p->hp += 10; // Мясо можно есть сырым (пока что)
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    p->stamina += 20;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    printf("Вы съели мясо. +10 HP, +20 стамины.\n");
                     p->inventory[slot] = ITEM_EMPTY;
                 } else if (item_id == ITEM_TEA_BLACK) {
                     p->stamina += 50;
@@ -191,7 +200,6 @@ void player_inventory_menu(Player *p) {
                     if (p->hp > p->max_hp) p->hp = p->max_hp;
                     printf("Вы выпили малиновый чай. +50 HP.\n");
                     p->inventory[slot] = ITEM_EMPTY;
-                
                 } else {
                     printf("Этот предмет нельзя использовать напрямую.\n");
                 }

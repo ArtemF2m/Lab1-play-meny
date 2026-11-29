@@ -306,44 +306,51 @@ void place_campfire(Entity **entities, int *entity_count, char **map, int width,
     if (*entity_count >= MAX_ENTITIES) return;
     
     for (int attempts = 0; attempts < 2000; attempts++) {
-        int cx = 2 + rand() % (width - 4);
-        int cy = 2 + rand() % (height - 4);
+        int cx = 3 + rand() % (width - 6);
+        int cy = 3 + rand() % (height - 6);
         
-        int clear = 1;
+        int can_place = 1;
+        
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int nx = cx + dx;
+                int ny = cy + dy;
+                if (map[ny][nx] == TOWER_WALL || map[ny][nx] == TOWER_MIRROR || map[ny][nx] == TOWER_MIRROR_H) {
+                    can_place = 0;
+                    break;
+                }
+            }
+            if (!can_place) break;
+        }
+        
+        if (!can_place) continue;
+        
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 int nx = cx + dx;
                 int ny = cy + dy;
                 
-                if (map[ny][nx] != TOWER_FLOOR) { clear = 0; break; }
-                
                 for (int i = 0; i < *entity_count; i++) {
                     if ((*entities)[i].is_alive && (*entities)[i].x == nx && (*entities)[i].y == ny) {
-                        if ((*entities)[i].type != ENT_CRITTER) {
-                            clear = 0;
-                            break;
-                        }
+                        (*entities)[i].is_alive = 0; 
                     }
                 }
-                if (!clear) break;
+                map[ny][nx] = TOWER_FLOOR;
             }
-            if (!clear) break;
         }
         
-        if (clear) {
-            Entity e;
-            e.type = ENT_CAMPFIRE;
-            e.symbol = '^';
-            e.x = cx;
-            e.y = cy;
-            e.hp = e.max_hp = 9999;
-            e.attack = 0;
-            e.drop_item_id = ITEM_EMPTY;
-            e.is_alive = 1;
-            
-            (*entities)[*entity_count] = e;
-            (*entity_count)++;
-            return;
-        }
+        Entity e;
+        e.type = ENT_CAMPFIRE;
+        e.symbol = '^';
+        e.x = cx;
+        e.y = cy;
+        e.hp = e.max_hp = 9999;
+        e.attack = 0;
+        e.drop_item_id = ITEM_EMPTY;
+        e.is_alive = 1;
+        
+        (*entities)[*entity_count] = e;
+        (*entity_count)++;
+        return;
     }
 }
