@@ -7,7 +7,7 @@
 
 int g_day = 1;
 int g_hour = 8;
-
+void campfire_loop(Player *player);
 void time_menu(Player **p) {
     int choice;
     while (1) {
@@ -180,7 +180,30 @@ void adventure_loop(Player *player) {
 
         if (dir == 'I') { player_inventory_menu(player); continue; }
         if (dir == 'E') { action_pickup(m, player); continue; }
-        if (dir == 'U') { action_drink_tea(player); continue; }
+        if (dir == 'U') {
+            // Проверяем, есть ли рядом костёр
+            int near_fire = 0;
+            for (int i = 0; i < m->entity_count; i++) {
+                if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                    int dx = abs(m->entities[i].x - m->hero_x);
+                    int dy = abs(m->entities[i].y - m->hero_y);
+                    if (dx <= 1 && dy <= 1 && !(dx == 0 && dy == 0)) {
+                        near_fire = 1;
+                        break;
+                    }
+                }
+            }
+
+            if (near_fire) {
+                // Запускаем режим костра
+                campfire_loop(player);
+                continue;
+            } else {
+                // Если костра нет, пьём чай
+                action_drink_tea(player);
+                continue;
+            }
+        }
 
         if (dir != 'W' && dir != 'A' && dir != 'S' && dir != 'D') {
             sprintf(g_last_event, "Неизвестная команда.");
@@ -222,7 +245,40 @@ void adventure_loop(Player *player) {
     
     if (m) map_free(&m);
 }
+void campfire_loop(Player *player) {
+    int running = 1;
+    while (running) {
+        printf("\n--- У КОСТРА ---\n");
+        printf("Вы сидите у костра. Тепло...\n");
+        printf("Время: %02d:00\n", g_hour);
+        printf("Ваши статы: HP %d/%d | Стамина %d/%d\n", player->hp, player->max_hp, player->stamina, player->max_stamina);
+        printf("Костёр:\n");
+        printf("   ^   \n");
+        printf("   @   \n");
+        printf("Управление: [U] Выпить чай, [R] Отдохнуть (2 часа, +20 стамины), [Q] Вернуться на карту\n");
+        printf("Ход: ");
 
+        char buf[16];
+        if (!fgets(buf, sizeof(buf), stdin)) break;
+        char dir = buf[0];
+        if (dir >= 'a' && dir <= 'z') dir -= 32;
+
+        if (dir == 'Q') {
+            printf("Вы возвращаетесь на карту.\n");
+            running = 0;
+        } else if (dir == 'U') {
+            action_drink_tea(player);
+        } else if (dir == 'R') {
+            g_hour += 2;
+            if (g_hour >= 24) { g_hour -= 24; g_day++; }
+            player->stamina += 20;
+            if (player->stamina > player->max_stamina) player->stamina = player->max_stamina;
+            printf("Вы отдохнули. Прошло 2 часа. Стамина +20. Время: День %d, %02d:00\n", g_day, g_hour);
+        } else {
+            printf("Неизвестная команда.\n");
+        }
+    }
+}
 int main(void) {
     srand((unsigned)time(NULL));
     load_item_names();

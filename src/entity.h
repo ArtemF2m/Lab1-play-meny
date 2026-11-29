@@ -14,7 +14,8 @@ typedef enum {
     ENT_HEAL,
     ENT_MONSTER,
     ENT_CRITTER,   // Пугливая дичь (r)
-    ENT_GRASS    //травка 
+    ENT_GRASS,    //травка 
+    ENT_CAMPFIRE //Костёр
 } EntityType;
 
 typedef struct {
@@ -42,4 +43,5 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
 
 void entity_update_critters(Entity *entities, int count, char **map, int width, int height, int hero_x, int hero_y);
 
+void place_campfire(Entity **entities, int *entity_count, char **map, int width, int height, int floor);
 #endif

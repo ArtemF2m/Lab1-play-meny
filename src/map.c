@@ -125,10 +125,11 @@ Map* map_create(int floor) {
 
     if (m->split_vertical) { m->mirror_hero_x = m->width - 1 - m->hero_x; m->mirror_hero_y = m->hero_y; }
     else { m->mirror_hero_x = m->hero_x; m->mirror_hero_y = m->height - 1 - m->hero_y; }
-
+    
     // 1. Сначала генерируем сущности (деревья, камни, монстры, зверьки)
     m->entity_count = entity_generate(&m->entities, m->map, m->width, m->height, floor);
-    
+    // 1.1 Добавляем костёр
+    place_campfire(&m->entities, &m->entity_count, m->map, m->width, m->height, floor);
     // 2. Выделяем память под дропы
     m->drops = (Drop*)malloc(MAX_DROPS * sizeof(Drop));
     m->drop_count = 0;

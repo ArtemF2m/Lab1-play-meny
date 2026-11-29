@@ -70,7 +70,7 @@ int entity_generate(Entity **entities, char **map, int width, int height, int fl
                 (*entities)[count] = e;
                 count++;
                 
-                // Очищаем карту от старых символов
+                // Очищаем карту от старых символов (кроме монстров и зверьков)
                 if (type != ENT_HEAL && type != ENT_MONSTER && type != ENT_CRITTER) {
                     map[y][x] = TOWER_FLOOR;
                 }
@@ -89,7 +89,6 @@ void entity_free(Entity **entities) {
 }
 
 void spawn_drop(Drop *drops, int *drop_count, char **map, int width, int height, int x, int y, int item_id, int amount, Entity *entities, int entity_count) {
-    // Порядок выпадения: Центр, Вверх, Влево, Вниз, Вправо
     int dx[] = {0, 0, -1, 1, 1};
     int dy[] = {0, -1, 0, 1, 0};
     
@@ -149,7 +148,6 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
     if (p->stamina < 0) p->stamina = 0;
 
     if (e->type == ENT_TREE || e->type == ENT_ROCK || e->type == ENT_STONE) {
-        // ПРОВЕРКА НА КИРКУ
         int has_pickaxe = 0;
         for (int i = 0; i < INV_SIZE; i++) {
             if (p->inventory[i] == ITEM_PICKAXE) {
@@ -190,19 +188,16 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
     if (e->type == ENT_CRITTER) {
         e->is_alive = 0;
         
-        // 1. Маленькое тело (0) ровно в центр
         if (*drop_count < MAX_DROPS) {
             drops[*drop_count].x = e->x;
             drops[*drop_count].y = e->y;
-            drops[*drop_count].item_id = ITEM_SMALL_BODY; // Маленькое тело
+            drops[*drop_count].item_id = ITEM_SMALL_BODY;
             drops[*drop_count].is_alive = 1;
             (*drop_count)++;
         }
 
-        // 2. Золото
         spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_GOLD, 1, entities, count);
         
-        // 3. Чай
         int teas[] = {ITEM_TEA_BLACK, ITEM_TEA_GREEN, ITEM_TEA_RASPBERRY};
         int random_tea = teas[rand() % 3];
         spawn_drop(drops, drop_count, map, width, height, e->x, e->y, random_tea, 1, entities, count);
@@ -237,9 +232,25 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
             spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_GOLD, 1, entities, count);
             sprintf(g_last_event, "БОНЬК! Монстр повержен. Оставил большое тело (O) и золото.");
         } else {
+            int monster_dmg = e->attack - (p->defense / 2);
+            if (monster_dmg < 1) monster_dmg = 1;
+            p->hp -= monster_dmg;
+            
+            if (monster_dmg >= 5) {
+                sprintf(g_last_event, "Ай! Монстр сильно укусил (-%d HP).", monster_dmg);
+            } else {
+                sprintf(g_last_event, "Ой! Монстр чехнул на вас (-%d HP).", monster_dmg);
+            }
         }
         return 1;
     }
+    
+    // Костёр не взаимодействует при ударе, к нему нужен другой подход
+    if (e->type == ENT_CAMPFIRE) {
+        sprintf(g_last_event, "Это костёр. Нажмите U, чтобы отдохнуть у него.");
+        return 1;
+    }
+    
     return 1;
 }
 
@@ -248,7 +259,7 @@ void entity_update_critters(Entity *entities, int count, char **map, int width, 
         if (entities[i].is_alive && entities[i].type == ENT_CRITTER) {
             int dist = abs(entities[i].x - hero_x) + abs(entities[i].y - hero_y);
             
-            if (dist <= 3) { // Герой близко (в радиусе 3)
+            if (dist <= 3) {
                 int dx = 0, dy = 0;
                 
                 if (entities[i].x > hero_x) dx = 1;
@@ -277,6 +288,52 @@ void entity_update_critters(Entity *entities, int count, char **map, int width, 
                     entities[i].y = ny;
                 }
             }
+        }
+    }
+}
+
+void place_campfire(Entity **entities, int *entity_count, char **map, int width, int height, int floor) {
+    if (*entity_count >= MAX_ENTITIES) return;
+    
+    for (int attempts = 0; attempts < 2000; attempts++) {
+        int cx = 2 + rand() % (width - 4);
+        int cy = 2 + rand() % (height - 4);
+        
+        int clear = 1;
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int nx = cx + dx;
+                int ny = cy + dy;
+                
+                if (map[ny][nx] != TOWER_FLOOR) { clear = 0; break; }
+                
+                for (int i = 0; i < *entity_count; i++) {
+                    if ((*entities)[i].is_alive && (*entities)[i].x == nx && (*entities)[i].y == ny) {
+                        if ((*entities)[i].type != ENT_CRITTER) {
+                            clear = 0;
+                            break;
+                        }
+                    }
+                }
+                if (!clear) break;
+            }
+            if (!clear) break;
+        }
+        
+        if (clear) {
+            Entity e;
+            e.type = ENT_CAMPFIRE;
+            e.symbol = '^';
+            e.x = cx;
+            e.y = cy;
+            e.hp = e.max_hp = 9999;
+            e.attack = 0;
+            e.drop_item_id = ITEM_EMPTY;
+            e.is_alive = 1;
+            
+            (*entities)[*entity_count] = e;
+            (*entity_count)++;
+            return;
         }
     }
 }

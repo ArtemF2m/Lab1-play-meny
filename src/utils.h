@@ -30,6 +30,7 @@
 #define MAX_ITEMS    21
 #define MAX_NAME_LEN 32
 
+
 // Символы карты
 #define TOWER_WALL       '*' // Дерево
 #define TOWER_FLOOR      '.'
@@ -42,6 +43,8 @@
 #define TOWER_MIRROR_HERO 'M'//монстр
 #define TOWER_CRITTER 'r' //зверёк
 #define TOWER_GRASS 'w' // Трава
+#define TOWER_CAMPFIRE '^'//костёр 
+
 
 // Символы выпавших предметов
 #define DROP_LOG   'L'
