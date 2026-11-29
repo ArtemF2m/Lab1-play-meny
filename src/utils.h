@@ -27,7 +27,19 @@
 #define ITEM_GRASS 18
 #define ITEM_BIG_BODY   19 // O
 #define ITEM_SMALL_BODY 20 // 0
-#define MAX_ITEMS    21
+#define ITEM_BERRIES 21 //
+
+
+
+
+
+
+
+
+
+
+
+#define MAX_ITEMS    22
 #define MAX_NAME_LEN 32
 
 

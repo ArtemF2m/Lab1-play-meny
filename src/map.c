@@ -202,15 +202,50 @@ void map_print(const Map *m, const Player *p) {
             if (!m->mirror_broken) {
                 if (m->split_vertical && x > m->split_pos) {
                     int mx = m->width - 1 - x;
-                    if (mx == m->hero_x && y == m->hero_y) to_print = TOWER_MIRROR_HERO;
-                    else to_print = m->map[y][mx];
+                    
+                    // Ищем костёр на отражённой клетке
+                    int has_fire = 0;
+                    for (int i = 0; i < m->entity_count; i++) {
+                        if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE &&
+                            m->entities[i].x == mx && m->entities[i].y == y) {
+                            has_fire = 1; break;
+                        }
+                    }
+                    
+                    if (has_fire) {
+                        to_print = TOWER_CAMPFIRE;
+                    } else if (mx == m->hero_x && y == m->hero_y) {
+                        to_print = TOWER_MIRROR_HERO;
+                    } else if (m->map[y][mx] == TOWER_WALL) {
+                        to_print = TOWER_WALL; 
+                    } else {
+                        to_print = ' '; 
+                    }
+                    
                     putchar(to_print);
                     continue;
                 }
                 if (!m->split_vertical && y > m->split_pos) {
                     int my = m->height - 1 - y;
-                    if (x == m->hero_x && my == m->hero_y) to_print = TOWER_MIRROR_HERO;
-                    else to_print = m->map[my][x];
+                    
+                    int has_fire = 0;
+                    for (int i = 0; i < m->entity_count; i++) {
+                        if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE &&
+                            m->entities[i].x == x && m->entities[i].y == my) {
+                            has_fire = 1; break;
+                        }
+                    }
+                    
+                    if (has_fire) {
+                        to_print = TOWER_CAMPFIRE;
+                    } else if (x == m->hero_x && my == m->hero_y) {
+                        to_print = TOWER_MIRROR_HERO;
+                    } else if (m->map[my][x] == TOWER_WALL) {
+                        to_print = TOWER_WALL; 
+                    } else {
+                        to_print = ' '; 
+                    }
+                    
                     putchar(to_print);
                     continue;
                 }
@@ -220,7 +255,6 @@ void map_print(const Map *m, const Player *p) {
                 to_print = TOWER_HERO;
             } else {
                 int found = 0;
-                // Проверяем сущности
                 for (int i = 0; i < m->entity_count; i++) {
                     if (m->entities[i].is_alive && m->entities[i].x == x && m->entities[i].y == y) {
                         to_print = m->entities[i].symbol;
@@ -228,7 +262,6 @@ void map_print(const Map *m, const Player *p) {
                         break;
                     }
                 }
-                // Если нет сущности, проверяем дропы
                 if (!found) {
                     for (int i = 0; i < m->drop_count; i++) {
                         if (m->drops[i].is_alive && m->drops[i].x == x && m->drops[i].y == y) {
@@ -248,11 +281,14 @@ void map_print(const Map *m, const Player *p) {
                     }
                 }
             }
-            putchar(to_print);
+            
+            if (to_print == '.') putchar(' ');
+            else putchar(to_print);
         }
         putchar('\n');
     }
 }
+
 
 int map_move(Map *m, char dir) {
     int nx = m->hero_x, ny = m->hero_y;

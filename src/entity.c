@@ -208,9 +208,19 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
 
     if (e->type == ENT_HEAL) {
         e->is_alive = 0;
-        p->hp += 20; if (p->hp > p->max_hp) p->hp = p->max_hp;
-        p->stamina += 10; if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-        sprintf(g_last_event, "Вы съели ягоды и восстановили силы!");
+        
+        int slot = -1;
+        for (int i = 0; i < INV_SIZE; i++) {
+            if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+        }
+        
+        if (slot != -1) {
+            p->inventory[slot] = ITEM_BERRIES;
+            sprintf(g_last_event, "Вы собрали ягоды в рюкзак.");
+        } else {
+            sprintf(g_last_event, "Рюкзак полон! Ягоды остались на кусте.");
+            e->is_alive = 1; // Возвращаем куст
+        }
         return 1;
     }
 

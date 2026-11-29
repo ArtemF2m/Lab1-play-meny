@@ -167,6 +167,13 @@ void player_inventory_menu(Player *p) {
                 int item_id = p->inventory[slot];
                 if (item_id == ITEM_EMPTY) {
                     printf("Слот пуст.\n");
+                } else if (item_id == ITEM_BERRIES) { // <--- НОВОЕ
+                    p->hp += 20;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    p->stamina += 10;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    printf("Вы съели ягоды. +20 HP, +10 стамины.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
                 } else if (item_id == ITEM_TEA_BLACK) {
                     p->stamina += 50;
                     if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
@@ -184,6 +191,7 @@ void player_inventory_menu(Player *p) {
                     if (p->hp > p->max_hp) p->hp = p->max_hp;
                     printf("Вы выпили малиновый чай. +50 HP.\n");
                     p->inventory[slot] = ITEM_EMPTY;
+                
                 } else {
                     printf("Этот предмет нельзя использовать напрямую.\n");
                 }
