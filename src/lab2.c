@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include "utils.h"
 #include "player.h"
@@ -8,12 +9,14 @@
 int g_day = 1;
 int g_hour = 8;
 int g_minute = 0;
-void campfire_loop(Player *player);
+
+void campfire_loop(Player *player, Map *m);
+
 void time_menu(Player **p) {
     int choice;
     while (1) {
         printf("\n--- Время ---\n");
-        printf("Сейчас: День %d, %02d:00\n", g_day, g_hour);
+        printf("Сейчас: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
         printf("[1] Посмотреть на часы\n");
         printf("[2] Ждать\n");
         printf("[3] Лечь спать\n");
@@ -24,7 +27,7 @@ void time_menu(Player **p) {
         if (choice == 0) break;
         
         if (choice == 1) {
-            printf("Текущее время: День %d, %02d:00\n", g_day, g_hour);
+            printf("Текущее время: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
         } else if (choice == 2) {
             int hours;
             printf("Сколько часов ждать? ");
@@ -34,11 +37,11 @@ void time_menu(Player **p) {
             } else {
                 g_hour += hours;
                 if (g_hour >= 24) { g_hour -= 24; g_day++; }
-                printf("Прошло %d ч. Время: День %d, %02d:00\n", hours, g_day, g_hour);
+                printf("Прошло %d ч. Время: День %d, %02d:%02d\n", hours, g_day, g_hour, g_minute);
             }
         } else if (choice == 3) {
             if (!*p) { printf("Сначала создайте персонажа.\n"); continue; }
-            g_day++; g_hour = 8;
+            g_day++; g_hour = 8; g_minute = 0;
             (*p)->hp = (*p)->max_hp;
             (*p)->stamina = (*p)->max_stamina;
             printf("Вы поспали. Время: День %d, 08:00. HP и стамина восстановлены.\n", g_day);
@@ -160,8 +163,14 @@ void adventure_loop(Player *player) {
     
     while (running) {
         map_print(m, player);
-printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour, g_minute, g_last_event);
-        printf("Управление: W/A/S/D — ход/атака, I — инвентарь, E — подобрать, U — выпить чай, Q — выход\n");
+        printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour, g_minute, g_last_event);
+        printf("Управление: W/A/S/D — ход/атака, I — инвентарь, E — подобрать, U — у костра, Q — выход\n");
+        
+        for (int i = 0; i < m->entity_count; i++) {
+            if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                printf("Костёр горит ещё %d мин.\n", m->entities[i].hp);
+            }
+        }
         printf("Ход: ");
         
         char buf[16];
@@ -197,7 +206,7 @@ printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour
 
             if (near_fire) {
                 // Запускаем режим костра
-                campfire_loop(player);
+                campfire_loop(player, m); // Передаём карту, чтобы знать, сколько горит костёр
                 continue;
             } else {
                 // Если костра нет, пьём чай
@@ -212,6 +221,8 @@ printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour
         }
 
         action_move(m, player, dir);
+        
+        // Тратим время
         g_minute++;
         if (g_minute >= 60) {
             g_minute = 0;
@@ -220,9 +231,21 @@ printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour
                 g_hour = 24; 
             }
         }
+
+        // Уменьшаем таймер костра
+        for (int i = 0; i < m->entity_count; i++) {
+            if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                m->entities[i].hp--;
+                if (m->entities[i].hp <= 0) {
+                    m->entities[i].is_alive = 0;
+                    printf("\n*** Костёр погас... Стало темно и холодно. ***\n");
+                }
+            }
+        }
+
         entity_update_critters(m->entities, m->entity_count, m->map, m->width, m->height, m->hero_x, m->hero_y);
 
- if (g_hour == 2 && g_minute == 0) {
+        if (g_hour == 2 && g_minute == 0) {
             printf("Наступило 02:00 ночи. Вы засыпаете прямо на ходу...\n");
             player->stamina = 0; 
         }
@@ -240,7 +263,7 @@ printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour
                 fclose(f);
             }
             
-            g_day++; g_hour = 8;
+            g_day++; g_hour = 8; g_minute = 0;
             player->hp = player->max_hp;
             player->stamina = player->max_stamina;
             running = 0;
@@ -259,12 +282,20 @@ printf("Время: %02d:%02d | Последнее событие: %s\n", g_hour
     
     if (m) map_free(&m);
 }
-void campfire_loop(Player *player) {
+
+void campfire_loop(Player *player, Map *m) {
     int running = 1;
     while (running) {
         printf("\n--- У КОСТРА ---\n");
-        printf("Вы сидите у костра. Тепло...\n");
+        printf("Вы сидите у костра. Тепло и Уютно...\n");
         printf("Время: %02d:%02d\n", g_hour, g_minute);
+        
+        for (int i = 0; i < m->entity_count; i++) {
+            if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                printf("Костёр горит ещё %d мин.\n", m->entities[i].hp);
+            }
+        }
+        
         printf("Ваши статы: HP %d/%d | Стамина %d/%d\n", player->hp, player->max_hp, player->stamina, player->max_stamina);
         
         printf("Инвентарь:\n");
@@ -273,14 +304,39 @@ void campfire_loop(Player *player) {
         }
 
         printf("Костёр:\n");
-        printf("   ^   \n");
-        printf("   @   \n");
+        printf("       \n");
+        printf(" @ ^   \n"); // @ - это ты
+        printf("       \n");
         printf("Управление:\n");
-        printf("[U] Выпить чай, [R] Отдохнуть (2 часа, +20 стамины), [1] Разделать тушу, [Q] Вернуться на карту\n");
+        printf("[U] Выпить чай, [R] Отдохнуть, [1] Разделать тушу, [10] Подкинуть дров (1 Дерево), [Q] Назад\n");
         printf("Ход: ");
 
         char buf[16];
         if (!fgets(buf, sizeof(buf), stdin)) break;
+        
+        if (strcmp(buf, "10\n") == 0 || strcmp(buf, "10") == 0) {
+            int wood_slot = -1;
+            for (int i = 0; i < INV_SIZE; i++) {
+                if (player->inventory[i] == ITEM_WOOD) {
+                    wood_slot = i;
+                    break;
+                }
+            }
+            if (wood_slot != -1) {
+                player->inventory[wood_slot] = ITEM_EMPTY; 
+                for (int i = 0; i < m->entity_count; i++) {
+                    if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                        m->entities[i].hp += 240;
+                        printf("Вы подкинули дров! Костёр будет гореть на 4 часа дольше.\n");
+                        break;
+                    }
+                }
+            } else {
+                printf("У вас нет дров (Дерева) в инвентаре!\n");
+            }
+            continue;
+        }
+
         char dir = buf[0];
         if (dir >= 'a' && dir <= 'z') dir -= 32;
 
@@ -290,7 +346,6 @@ void campfire_loop(Player *player) {
         } else if (dir == 'U') {
             action_drink_tea(player);
         } else if (dir == 'R') {
-            // Отдых 2 часа (120 минут)
             g_minute += 120;
             while (g_minute >= 60) { g_minute -= 60; g_hour++; }
             if (g_hour >= 24) { g_hour -= 24; g_day++; }
@@ -301,8 +356,7 @@ void campfire_loop(Player *player) {
         } else if (dir == '1') {
             int found_body = -1;
             int body_type = 0;
-            
-            // Ищем большую тушу, потом маленькую
+
             for (int i = 0; i < INV_SIZE; i++) {
                 if (player->inventory[i] == ITEM_BIG_BODY) {
                     found_body = i; body_type = ITEM_BIG_BODY; break;
@@ -318,11 +372,10 @@ void campfire_loop(Player *player) {
 
             if (found_body != -1) {
                 int meat_amount = (body_type == ITEM_BIG_BODY) ? 3 : 1;
-                player->inventory[found_body] = ITEM_EMPTY; // Освобождаем слот от туши
+                player->inventory[found_body] = ITEM_EMPTY;
                 
                 int added_meat = 0;
-                // Пытаемся положить каждый кусок мяса
-                for (int m = 0; m < meat_amount; m++) {
+                for (int m_idx = 0; m_idx < meat_amount; m_idx++) {
                     int slot = -1;
                     for (int i = 0; i < INV_SIZE; i++) {
                         if (player->inventory[i] == ITEM_EMPTY) { slot = i; break; }
@@ -351,6 +404,7 @@ void campfire_loop(Player *player) {
         }
     }
 }
+
 int main(void) {
     srand((unsigned)time(NULL));
     load_item_names();

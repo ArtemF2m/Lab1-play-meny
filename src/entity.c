@@ -344,7 +344,7 @@ void place_campfire(Entity **entities, int *entity_count, char **map, int width,
         e.symbol = '^';
         e.x = cx;
         e.y = cy;
-        e.hp = e.max_hp = 9999;
+        e.hp = e.max_hp = 300;// 300 минут  
         e.attack = 0;
         e.drop_item_id = ITEM_EMPTY;
         e.is_alive = 1;
