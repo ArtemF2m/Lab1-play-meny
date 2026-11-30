@@ -299,10 +299,11 @@ void campfire_loop(Player *player, Map *m) {
         printf("Ваши статы: HP %d/%d | Стамина %d/%d\n", player->hp, player->max_hp, player->stamina, player->max_stamina);
         
         printf("Костёр:\n");
-        printf("   ^   \n");
-        printf("   @   \n");
+        printf("       \n");
+        printf(" @ ^   \n");
+        printf("       \n");
         printf("Управление:\n");
-        printf("[U] Выпить чай, [R] Приготовить и отдохнуть, [1] Разделать тушу, [2] Контейнеры для готовки, [10] Подкинуть дров, [Q] Назад\n");
+        printf("[U] Выпить чай, [R] Приготовить в контейнере, [1] Разделать тушу, [2] Открыть контейнер, [10] Подкинуть дров, [Q] Назад\n");
         printf("Ход: ");
 
         char buf[16];
@@ -340,88 +341,88 @@ void campfire_loop(Player *player, Map *m) {
         } else if (dir == 'U') {
             action_drink_tea(player);
         } else if (dir == '2') {
-            // === МЕНЮ КОНТЕЙНЕРОВ ===
-            int box_choice;
+            // === ВЫБОР КОНТЕЙНЕРА ===
+            int box_num;
+            printf("\nКакой контейнер открыть?\n[1] Контейнер 1\n[2] Контейнер 2\n[0] Отмена\nВыбор: ");
+            if (!read_int(&box_num)) continue;
+            if (box_num != 1 && box_num != 2) continue;
+            
+            int *box = (box_num == 1) ? player->cook_box1 : player->cook_box2;
+            
             while (1) {
-                printf("\n--- Контейнеры для готовки ---\n");
-                printf("Контейнер 1:\n");
+                printf("\n--- Контейнер %d ---\n", box_num);
+                printf("Содержимое контейнера:\n");
                 for (int i = 0; i < COOK_SLOTS; i++) {
-                    printf("  [%d] %s\n", i, g_item_names[player->cook_box1[i]]);
+                    printf("  [%d] %s\n", i, g_item_names[box[i]]);
                 }
-                printf("Контейнер 2:\n");
-                for (int i = 0; i < COOK_SLOTS; i++) {
-                    printf("  [%d] %s\n", i, g_item_names[player->cook_box2[i]]);
+                printf("Ваш рюкзак:\n");
+                for (int i = 0; i < INV_SIZE; i++) {
+                    printf("  [%d] %s\n", i, g_item_names[player->inventory[i]]);
                 }
-                printf("[1] Положить в Контейнер 1\n");
-                printf("[2] Положить в Контейнер 2\n");
-                printf("[3] Очистить Контейнер 1\n");
-                printf("[4] Очистить Контейнер 2\n");
+                printf("[1] Положить предмет из рюкзака\n");
+                printf("[2] Забрать предмет обратно в рюкзак\n");
                 printf("[0] Назад\n");
                 printf("Выбор: ");
-                if (!read_int(&box_choice)) continue;
                 
-                if (box_choice == 0) break;
+                int action;
+                if (!read_int(&action)) continue;
+                if (action == 0) break;
                 
-                if (box_choice == 1 || box_choice == 2) {
+                if (action == 1) {
                     int slot;
-                    printf("Какой слот в инвентаре использовать? (0-%d): ", INV_SIZE - 1);
+                    printf("Какой слот в рюкзаке? (0-%d): ", INV_SIZE - 1);
                     if (!read_int(&slot)) continue;
                     if (slot < 0 || slot >= INV_SIZE || player->inventory[slot] == ITEM_EMPTY) {
                         printf("Неверный слот или он пуст.\n");
                         continue;
                     }
-                    
-                    int *box = (box_choice == 1) ? player->cook_box1 : player->cook_box2;
                     int placed = 0;
                     for (int i = 0; i < COOK_SLOTS; i++) {
                         if (box[i] == ITEM_EMPTY) {
                             box[i] = player->inventory[slot];
                             player->inventory[slot] = ITEM_EMPTY;
-                            printf("Предмет перемещен в контейнер %d, слот %d.\n", box_choice, i);
+                            printf("Предмет перемещен в контейнер.\n");
                             placed = 1;
                             break;
                         }
                     }
                     if (!placed) printf("Контейнер полон!\n");
-                }
-                else if (box_choice == 3 || box_choice == 4) {
-                    int *box = (box_choice == 3) ? player->cook_box1 : player->cook_box2;
-                    for (int i = 0; i < COOK_SLOTS; i++) {
-                        if (box[i] != ITEM_EMPTY) {
-                            int placed = 0;
-                            for (int j = 0; j < INV_SIZE; j++) {
-                                if (player->inventory[j] == ITEM_EMPTY) {
-                                    player->inventory[j] = box[i];
-                                    box[i] = ITEM_EMPTY;
-                                    placed = 1;
-                                    break;
-                                }
-                            }
-                            if (!placed) {
-                                printf("Рюкзак полон! Предмет остался в контейнере.\n");
-                                break;
-                            }
+                } 
+                else if (action == 2) {
+                    int slot;
+                    printf("Какой слот в контейнере? (0-%d): ", COOK_SLOTS - 1);
+                    if (!read_int(&slot)) continue;
+                    if (slot < 0 || slot >= COOK_SLOTS || box[slot] == ITEM_EMPTY) {
+                        printf("Неверный слот или он пуст.\n");
+                        continue;
+                    }
+                    int placed = 0;
+                    for (int i = 0; i < INV_SIZE; i++) {
+                        if (player->inventory[i] == ITEM_EMPTY) {
+                            player->inventory[i] = box[slot];
+                            box[slot] = ITEM_EMPTY;
+                            printf("Предмет возвращен в рюкзак.\n");
+                            placed = 1;
+                            break;
                         }
                     }
+                    if (!placed) printf("Рюкзак полон!\n");
                 }
             }
         } else if (dir == 'R') {
-            // === ГОТОВКА И ОТДЫХ ===
-            // Собираем все ингредиенты из двух контейнеров
+            // === ГОТОВКА В КОНТЕЙНЕРЕ ===
+            int box_num;
+            printf("В каком контейнере готовить? [1] или [2]: ");
+            if (!read_int(&box_num)) continue;
+            if (box_num != 1 && box_num != 2) continue;
+            
+            int *box = (box_num == 1) ? player->cook_box1 : player->cook_box2;
+            
             int total_meat = 0, total_grass = 0, total_berries = 0, total_stone = 0;
-            int total_bread = 0;
-            int total_cooked_meat = 0;
+            int total_bread = 0, total_cooked_meat = 0;
             
             for (int i = 0; i < COOK_SLOTS; i++) {
-                int item = player->cook_box1[i];
-                if (item == ITEM_MEAT) total_meat++;
-                else if (item == ITEM_GRASS) total_grass++;
-                else if (item == ITEM_BERRIES) total_berries++;
-                else if (item == ITEM_STONE) total_stone++;
-                else if (item == ITEM_DRY_BREAD) total_bread++;
-                else if (item == ITEM_COOKED_MEAT) total_cooked_meat++;
-                
-                item = player->cook_box2[i];
+                int item = box[i];
                 if (item == ITEM_MEAT) total_meat++;
                 else if (item == ITEM_GRASS) total_grass++;
                 else if (item == ITEM_BERRIES) total_berries++;
@@ -429,23 +430,63 @@ void campfire_loop(Player *player, Map *m) {
                 else if (item == ITEM_DRY_BREAD) total_bread++;
                 else if (item == ITEM_COOKED_MEAT) total_cooked_meat++;
             }
+            if (total_meat + total_grass + total_berries + total_stone + total_bread + total_cooked_meat == 0) {
+                printf("Контейнер пуст! Нечего готовить.\n");
+                continue;
+            }
             
             int result_id = ITEM_EMPTY;
+        
+            // === РЕЦЕПТЫ (независимо от порядка) ===
+            // лег. Шаурма: Сухой хлеб + Жареное мясо + Трава + Трава
+            if (total_bread >= 1 && total_cooked_meat >= 1 && total_grass >= 2) {
+                result_id = ITEM_SHAURMA;
+            }
+            // Большой стейк: 2 мяса
+            else if (total_meat == 2 && total_grass == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_BIG_STEAK;
+            }
+            // Непрожаренное мясо: 3 мяса
+            else if (total_meat == 3 && total_grass == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_RAW_MEAT;
+            }
+            // Мясо с салатом: 1 мясо + 1 трава
+            else if (total_meat == 1 && total_grass == 1 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_MEAT_SALAD;
+            }
+            // Жареное мясо: 1 мясо
+            else if (total_meat == 1 && total_grass == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_COOKED_MEAT;
+            }
+            // Сухой хлеб: 4 травы
+            else if (total_grass == 4 && total_meat == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_DRY_BREAD;
+            }
+            // Горький салат: 3 травы
+            else if (total_grass == 3 && total_meat == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_BITTER_SALAD;
+            }
+            // Чай из трав: 2 травы
+            else if (total_grass == 2 && total_meat == 0 && total_berries == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_TEA_HERBAL;
+            }
+            // Дикий чай: 1 трава + 1 ягоды
+            else if (total_grass == 1 && total_berries == 1 && total_meat == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_WILD_TEA;
+            }
+            // Кустик сушеных ягод: 2 ягоды
+            else if (total_berries == 2 && total_grass == 0 && total_meat == 0 && total_stone == 0 && total_bread == 0) {
+                result_id = ITEM_DRIED_BERRIES;
+            }
+            // Каменный суп: 1 трава + 1 камень
+            else if (total_grass == 1 && total_stone == 1 && total_meat == 0 && total_berries == 0 && total_bread == 0) {
+                result_id = ITEM_STONE_SOUP;
+            }
+            else {
+                result_id = ITEM_SLOP;
+            }
             
-            if (total_meat == 3 && total_grass == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_RAW_MEAT;
-            else if (total_meat == 2 && total_grass == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_BIG_STEAK;
-            else if (total_meat == 1 && total_grass == 1 && total_berries == 0 && total_stone == 0) result_id = ITEM_MEAT_SALAD;
-            else if (total_meat == 1 && total_grass == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_COOKED_MEAT;
-            else if (total_grass == 4 && total_meat == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_DRY_BREAD;
-            else if (total_grass == 3 && total_meat == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_BITTER_SALAD;
-            else if (total_grass == 2 && total_meat == 0 && total_berries == 0 && total_stone == 0) result_id = ITEM_TEA_HERBAL;
-            else if (total_grass == 1 && total_berries == 1 && total_meat == 0 && total_stone == 0) result_id = ITEM_WILD_TEA;
-            else if (total_berries == 2 && total_grass == 0 && total_meat == 0 && total_stone == 0) result_id = ITEM_DRIED_BERRIES;
-            else if (total_grass == 1 && total_stone == 1 && total_meat == 0 && total_berries == 0) result_id = ITEM_STONE_SOUP;
-            else if (total_bread >= 1 && total_cooked_meat >= 1 && total_grass >= 2) result_id = ITEM_SHAURMA;
-            else if (total_meat > 0 || total_grass > 0 || total_berries > 0 || total_stone > 0 || total_bread > 0 || total_cooked_meat > 0) result_id = ITEM_SLOP;
-
-            // Если что-то приготовили — пытаемся положить в инвентарь
+            // Выдаем результат
             if (result_id != ITEM_EMPTY) {
                 int slot = -1;
                 for (int i = 0; i < INV_SIZE; i++) {
@@ -457,68 +498,56 @@ void campfire_loop(Player *player, Map *m) {
                 } else {
                     printf("\nВы приготовили: %s, но рюкзак полон! Блюдо пропало.\n", g_item_names[result_id]);
                 }
-                
-                // Очищаем контейнеры после готовки
+                // Очищаем контейнер
                 for (int i = 0; i < COOK_SLOTS; i++) {
-                    player->cook_box1[i] = ITEM_EMPTY;
-                    player->cook_box2[i] = ITEM_EMPTY;
+                    box[i] = ITEM_EMPTY;
                 }
             }
-            
-            // Отдых
-            g_minute += 120;
-            while (g_minute >= 60) { g_minute -= 60; g_hour++; }
-            if (g_hour >= 24) { g_hour -= 24; g_day++; }
-            
-            player->stamina += 20;
-            if (player->stamina > player->max_stamina) player->stamina = player->max_stamina;
-            printf("Вы отдохнули. Прошло 2 часа. Стамина +20. Время: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
-        } else if (dir == '1') {
-            int found_body = -1;
-            int body_type = 0;
-
-            for (int i = 0; i < INV_SIZE; i++) {
-                if (player->inventory[i] == ITEM_BIG_BODY) {
-                    found_body = i; body_type = ITEM_BIG_BODY; break;
-                }
-            }
-            if (found_body == -1) {
-                for (int i = 0; i < INV_SIZE; i++) {
-                    if (player->inventory[i] == ITEM_SMALL_BODY) {
-                        found_body = i; body_type = ITEM_SMALL_BODY; break;
+            for (int i = 0; i < m->entity_count; i++) {
+                if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                    m->entities[i].hp -= 120;
+                    if (m->entities[i].hp <= 0) {
+                        m->entities[i].is_alive = 0;
+                        printf("\n*** Костёр погас... ***\n");
                     }
                 }
             }
-
+            // Отдых +2 часа
+            g_minute += 120;
+            while (g_minute >= 60) { g_minute -= 60; g_hour++; }
+            if (g_hour >= 24) { g_hour -= 24; g_day++; }
+            player->stamina += 20;
+            if (player->stamina > player->max_stamina) player->stamina = player->max_stamina;
+            printf("Вы отдохнули. Прошло 2 часа. Стамина +20. Время: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
+            
+        } else if (dir == '1') {
+            int found_body = -1;
+            int body_type = 0;
+            for (int i = 0; i < INV_SIZE; i++) {
+                if (player->inventory[i] == ITEM_BIG_BODY) { found_body = i; body_type = ITEM_BIG_BODY; break; }
+            }
+            if (found_body == -1) {
+                for (int i = 0; i < INV_SIZE; i++) {
+                    if (player->inventory[i] == ITEM_SMALL_BODY) { found_body = i; body_type = ITEM_SMALL_BODY; break; }
+                }
+            }
             if (found_body != -1) {
                 int meat_amount = (body_type == ITEM_BIG_BODY) ? 3 : 1;
                 player->inventory[found_body] = ITEM_EMPTY;
-                
                 int added_meat = 0;
                 for (int m_idx = 0; m_idx < meat_amount; m_idx++) {
                     int slot = -1;
                     for (int i = 0; i < INV_SIZE; i++) {
                         if (player->inventory[i] == ITEM_EMPTY) { slot = i; break; }
                     }
-                    
                     if (slot != -1) {
                         player->inventory[slot] = ITEM_MEAT;
                         added_meat++;
-                    } else {
-                        break; // Если места больше нет, останавливаемся
-                    }
+                    } else break;
                 }
-                
-                if (added_meat > 0) {
-                    printf("Вы разделали %s тушу и получили %d мяса!\n", 
-                           (body_type == ITEM_BIG_BODY ? "большую" : "маленькую"), added_meat);
-                }
-                if (added_meat < meat_amount) {
-                    printf("Рюкзак полон! Не влезло %d мяса, оно пропало.\n", meat_amount - added_meat);
-                }
-            } else {
-                printf("У вас нет туш для разделки!\n");
-            }
+                if (added_meat > 0) printf("Вы разделали %s тушу и получили %d мяса!\n", (body_type == ITEM_BIG_BODY ? "большую" : "маленькую"), added_meat);
+                if (added_meat < meat_amount) printf("Рюкзак полон! Не влезло %d мяса.\n", meat_amount - added_meat);
+            } else printf("У вас нет туш для разделки!\n");
         } else {
             printf("Неизвестная команда.\n");
         }

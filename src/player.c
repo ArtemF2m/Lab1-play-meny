@@ -172,36 +172,92 @@ void player_inventory_menu(Player *p) {
                 
                 if (item_id == ITEM_EMPTY) {
                     printf("Слот пуст.\n");
-                } else if (item_id == ITEM_BERRIES) {
-                    p->hp += 20;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    p->stamina += 10;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    printf("Вы съели ягоды. +20 HP, +10 стамины.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_MEAT) {
-                    p->hp += 10; // Мясо можно есть сырым (пока что)
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                // ... (старые проверки на чай, ягоды, мясо)
+                
+                } else if (item_id == ITEM_TEA_HERBAL) { // Чай из трав
                     p->stamina += 20;
                     if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    printf("Вы съели мясо. +10 HP, +20 стамины.\n");
+                    printf("Вы выпили чай из трав. +20 стамины.\n");
                     p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_TEA_BLACK) {
+                } else if (item_id == ITEM_COOKED_MEAT) { // Жареное мясо
                     p->stamina += 50;
                     if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    printf("Вы выпили черный чай. +50 стамины.\n");
+                    p->hp += 15;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("Вы съели жареное мясо. +50 стамины, +15 HP.\n");
                     p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_TEA_GREEN) {
-                    p->stamina += 20;
+                } else if (item_id == ITEM_BIG_STEAK) { // Большой стейк
+                    p->stamina += 150;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    p->hp += 50;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("Вы съели большой стейк! +150 стамины, +50 HP.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_MEAT_SALAD) { // Мясо с салатом
+                    p->stamina += 60;
                     if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
                     p->hp += 20;
                     if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы выпили зеленый чай. +20 стамины, +20 HP.\n");
+                    printf("Вы съели мясо с салатом. +60 стамины, +20 HP.\n");
                     p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_TEA_RASPBERRY) {
+                } else if (item_id == ITEM_RAW_MEAT) { // Непрожаренное мясо
+                    p->stamina -= 10;
+                    if (p->stamina < 0) p->stamina = 0;
+                    p->hp -= 30;
+                    printf("Вы съели непрожаренное мясо. -10 стамины, -30 HP. Фу!\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_BITTER_SALAD) { // Горький салат
+                    p->stamina -= 5;
+                    if (p->stamina < 0) p->stamina = 0;
+                    p->hp += 20;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("Вы съели горький салат. -5 стамины, +20 HP.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_DRY_BREAD) { // Сухой хлеб
+                    p->stamina += 10;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    p->hp += 10;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("Вы съели сухой хлеб. +10 стамины, +10 HP.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_SHAURMA) { // Шаурма
+                    p->stamina += 200;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    p->hp += 100;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("ЛЕГЕНДАРНАЯ ШАУРМА! +200 стамины, +100 HP. Пальчики оближешь!\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_WILD_TEA) { // Дикий чай
+                    p->stamina += 50;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
                     p->hp += 50;
                     if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы выпили малиновый чай. +50 HP.\n");
+                    printf("Вы выпили дикий чай. +50 стамины, +50 HP.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_DRIED_BERRIES) { // Сушеные ягоды
+                    p->stamina += 40;
+                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                    p->hp += 20;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                    printf("Вы съели сушеные ягоды. +40 стамины, +20 HP.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_STONE_SOUP) { // Каменный суп
+                    p->stamina -= 10;
+                    if (p->stamina < 0) p->stamina = 0;
+                    p->hp -= 50;
+                    printf("Вы выпили каменный суп. -10 стамины, -50 HP. Зачем?!\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_SLOP) { // Бурда
+                    p->stamina -= 1;
+                    if (p->stamina < 0) p->stamina = 0;
+                    p->hp -= 1;
+                    printf("Вы съели бурду. -1 стамина, -1 HP. Гадость.\n");
+                    p->inventory[slot] = ITEM_EMPTY;
+                } else if (item_id == ITEM_MEAT) { // Сырое мясо (ИСПРАВЛЕНО)
+                    p->stamina -= 1;
+                    if (p->stamina < 0) p->stamina = 0;
+                    p->hp -= 25;
+                    printf("Вы съели сырое мясо. -1 стамина, -25 HP. Опасно!\n");
                     p->inventory[slot] = ITEM_EMPTY;
                 } else {
                     printf("Этот предмет нельзя использовать напрямую.\n");
