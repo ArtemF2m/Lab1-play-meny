@@ -29,17 +29,22 @@
 #define ITEM_SMALL_BODY 20 // 0
 #define ITEM_BERRIES 21 //
 #define ITEM_MEAT 22 // Мясо
+#define ITEM_TEA_HERBAL     23 // Чай из трав
+#define ITEM_COOKED_MEAT    24 // Жареное мясо
+#define ITEM_BIG_STEAK      25 // Большой стейк
+#define ITEM_MEAT_SALAD     26 // Мясо с салатом
+#define ITEM_RAW_MEAT       27 // Непрожаренное мясо
+#define ITEM_BITTER_SALAD   28 // Горький салат
+#define ITEM_DRY_BREAD      29 // Сухой хлеб
+#define ITEM_SHAURMA        30 // ЛЕГЕНДАРНАЯ ШАУРМА
+#define ITEM_WILD_TEA       31 // Дикий чай
+#define ITEM_DRIED_BERRIES  32 // Кустик высушенных ягод
+#define ITEM_STONE_SOUP     33 // Каменный суп
+#define ITEM_SLOP           34 // Бурда
 
 
 
-
-
-
-
-
-
-
-#define MAX_ITEMS    23
+#define MAX_ITEMS 35
 #define MAX_NAME_LEN 32
 
 

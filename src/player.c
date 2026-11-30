@@ -42,7 +42,10 @@ Player* player_create(void) {
     for (int i = 0; i < SLOT_COUNT; i++) {
         p->equip.item_id[i] = ITEM_EMPTY;
     }
-
+    for (int i = 0; i < COOK_SLOTS; i++) {
+        p->cook_box1[i] = ITEM_EMPTY;
+        p->cook_box2[i] = ITEM_EMPTY;
+    }
     printf("Создан персонаж: %s (Адрес: %p)\n", p->name, (void*)p);
     return p;
 }

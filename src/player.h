@@ -4,6 +4,7 @@
 #include "utils.h"
 
 #define INV_SIZE 10
+#define COOK_SLOTS 8
 
 typedef enum {
     SLOT_HEAD,
@@ -28,6 +29,8 @@ typedef struct {
     int defense;
     int inventory[INV_SIZE];
     Equipment equip;
+    int cook_box1[COOK_SLOTS];
+    int cook_box2[COOK_SLOTS];
 } Player;
 
 Player* player_create(void);
