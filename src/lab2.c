@@ -126,8 +126,20 @@ void action_move(Map *m, Player *p, char dir) {
     if (!interacted) {
         int moved = map_move(m, dir);
         if (moved) {
-            p->stamina--;
-            if (p->stamina < 0) p->stamina = 0;
+            int full_inv = 1;
+            for (int i = 0; i < INV_SIZE; i++) {
+                if (p->inventory[i] == ITEM_EMPTY) { full_inv = 0; break; }
+            }
+            
+            if (full_inv) {
+                p->stamina -= 2; 
+                if (p->stamina < 0) p->stamina = 0;
+                sprintf(g_last_event, "Рюкзак полон! Идти тяжело (-2 стамины).");
+            } else {
+                p->stamina--;
+                if (p->stamina < 0) p->stamina = 0;
+                sprintf(g_last_event, "Вы сделали шаг.");
+            }
             
             if (m->map[m->hero_y][m->hero_x] == TOWER_STAIR_UP) {
                 sprintf(g_last_event, "Вы поднялись на этаж %d!", m->floor + 1);
@@ -136,12 +148,12 @@ void action_move(Map *m, Player *p, char dir) {
                 p->stamina -= 5;
                 if (p->stamina < 0) p->stamina = 0;
                 g_hour++; if (g_hour >= 24) { g_hour -= 24; g_day++; }
-                
+                int stamina_cost = 5;
+                if (full_inv) stamina_cost = 10;
+                p->stamina -= stamina_cost;
                 int next_floor = m->floor + 1;
                 map_free(&m);
                 m = map_create(next_floor);
-            } else {
-                sprintf(g_last_event, "Вы сделали шаг.");
             }
         } else {
             char cell = m->map[ny][nx];
