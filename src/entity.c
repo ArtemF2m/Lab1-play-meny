@@ -164,6 +164,7 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
         e->hp -= p->attack;
         if (e->hp <= 0) {
             e->is_alive = 0;
+            player_add_exp(p, 15); 
             if (e->type == ENT_TREE) {
                 spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_WOOD, 1, entities, count);
                 sprintf(g_last_event, "Хрясь! Дерево упало. Подберите бревно (L).");
@@ -231,7 +232,7 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
         
         if (e->hp <= 0) {
             e->is_alive = 0;
-            
+            player_add_exp(p, 10);
             if (*drop_count < MAX_DROPS) {
                 drops[*drop_count].x = e->x;
                 drops[*drop_count].y = e->y;

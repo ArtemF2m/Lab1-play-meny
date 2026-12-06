@@ -5,6 +5,7 @@
 #include "utils.h"
 #include "player.h"
 #include "map.h"
+#include "save.h"
 
 int g_day = 1;
 int g_hour = 8;
@@ -154,7 +155,8 @@ void action_move(Map *m, Player *p, char dir) {
     }
 }
 
-void adventure_loop(Player *player) {
+void adventure_loop(Player *player, unsigned int seed) {
+    srand(seed);
     Map *m = map_create(1);
     if (!m) return;
     
@@ -340,7 +342,7 @@ void campfire_loop(Player *player, Map *m) {
         
         printf("Костёр:\n");
         printf("       \n");
-        printf(" @ ^   \n");
+        printf(" @ ^   \n"); // @ - это ты
         printf("       \n");
         printf("Управление:\n");
         printf("[U] Выпить чай, [R] Приготовить в контейнере, [1] Разделать тушу, [2] Открыть контейнер, [10] Подкинуть дров, [Q] Назад\n");
@@ -528,6 +530,19 @@ void campfire_loop(Player *player, Map *m) {
             
             // Выдаем результат
             if (result_id != ITEM_EMPTY) {
+                if (result_id == ITEM_TEA_HERBAL) player_add_exp(player, 5);
+                else if (result_id == ITEM_COOKED_MEAT) player_add_exp(player, 8);
+                else if (result_id == ITEM_MEAT_SALAD) player_add_exp(player, 12);
+                else if (result_id == ITEM_BITTER_SALAD) player_add_exp(player, 10);
+                else if (result_id == ITEM_DRIED_BERRIES) player_add_exp(player, 15);
+                else if (result_id == ITEM_WILD_TEA) player_add_exp(player, 18);
+                else if (result_id == ITEM_BIG_STEAK) player_add_exp(player, 25);
+                else if (result_id == ITEM_DRY_BREAD) player_add_exp(player, 20);
+                else if (result_id == ITEM_SHAURMA) player_add_exp(player, 100); // Лега!
+                else if (result_id == ITEM_RAW_MEAT) player_add_exp(player, 5);
+                else if (result_id == ITEM_STONE_SOUP) player_add_exp(player, 50);
+                else if (result_id == ITEM_SLOP) player_add_exp(player, 2);
+                
                 int slot = -1;
                 for (int i = 0; i < INV_SIZE; i++) {
                     if (player->inventory[i] == ITEM_EMPTY) { slot = i; break; }
@@ -603,11 +618,12 @@ int main(void) {
 
     while (1) {
         printf("\n===== Главное меню =====\n");
-        printf("[1] Создать / пересоздать персонажа\n");
+        printf("[1] Создать / загрузить персонажа\n");
         printf("[2] Карточка персонажа\n");
         printf("[3] Время и отдых\n");
         printf("[4] Управление снаряжением\n");
         printf("[5] Инвентарь\n");
+        printf("[9] Сохранить персонажа\n");
         printf("[10] Отправиться в приключение\n");
         printf("[0] Выход\n");
         printf("Выбор: ");
@@ -618,7 +634,8 @@ int main(void) {
             case 0:
                 if (player) player_free(&player);
                 return 0;
-            case 1:
+                
+            case 1: {
                 if (player) {
                     printf("Персонаж уже существует. Пересоздать? (1 - да, 0 - нет): ");
                     int ans;
@@ -626,29 +643,81 @@ int main(void) {
                     if (!ans) break;
                     player_free(&player);
                 }
-                player = player_create();
+                printf("Создать нового (1) или загрузить из файла (2)?\nВыбор: ");
+                int create_choice;
+                if (!read_int(&create_choice)) continue;
+                
+                if (create_choice == 1) {
+                    player = player_create();
+                } else if (create_choice == 2) {
+                    player = load_player("save.txt");
+                    if (!player) {
+                        printf("Не удалось загрузить. Создайте нового персонажа.\n");
+                    }
+                }
                 break;
+            }
+                
             case 2:
-                if (!player) { printf("Сначала создайте персонажа!\n"); break; }
+                if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
                 player_print_card(player);
                 break;
+                
             case 3:
                 time_menu(&player);
                 break;
+                
             case 4:
-                if (!player) { printf("Сначала создайте персонажа!\n"); break; }
+                if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
                 player_equip_menu(player);
                 break;
+                
             case 5:
-                if (!player) { printf("Сначала создайте персонажа!\n"); break; }
+                if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
                 player_inventory_menu(player);
                 break;
-            case 10:
-                if (!player) { printf("Сначала создайте персонажа!\n"); break; }
+                
+            case 9:
+                if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
+                save_player(player, "save.txt");
+                break;
+                
+            case 10: {
+                if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
                 if (player->stamina <= 0) { printf("У вас нет сил идти в приключение!\n"); break; }
                 if (g_hour == 2) { printf("Сейчас 02:00 ночи, фермер должен спать!\n"); break; }
-                adventure_loop(player);
+                
+                printf("\nВы входите в башню. Перед вами 3 двери:\n");
+                printf("[1] Ежедневный забег \n");
+                printf("[2] Обычная башня \n");
+                printf("[3] Забег по сиду \n");
+                printf("[0] Назад\n");
+                printf("Выбор: ");
+                
+                int door_choice;
+                if (!read_int(&door_choice)) continue;
+                if (door_choice == 0) continue;
+                
+                unsigned int seed = 0;
+                if (door_choice == 1) {
+                    seed = get_daily_seed();
+                    printf("Ежедневный забег! Сид: %u\n", seed);
+                } else if (door_choice == 2) {
+                    seed = (unsigned int)time(NULL);
+                    printf("Обычная башня. Случайный сид: %u\n", seed);
+                } else if (door_choice == 3) {
+                    printf("Введите сид (число): ");
+                    int tmp;
+                    if (!read_int(&tmp)) continue;
+                    seed = (unsigned int)tmp;
+                    printf("Забег по сиду: %u\n", seed);
+                } else {
+                    continue;
+                }
+                
+                adventure_loop(player, seed);
                 break;
+            }
             default: printf("Нет такого пункта.\n");
         }
     }

@@ -1,5 +1,5 @@
 #include "utils.h"
-
+#include <time.h> 
 char g_item_names[MAX_ITEMS][MAX_NAME_LEN];
 char g_last_event[256] = "Вы вошли в башню...";
 
@@ -54,4 +54,16 @@ void load_item_names(void) {
         }
     }
     fclose(f);
+}
+
+int get_daily_seed(void) {
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    int year = tm->tm_year + 1900;
+    int month = tm->tm_mon + 1;
+    int day = tm->tm_mday;
+    int seed = (year - month * day);
+    //сид положительный
+    if (seed < 0) seed = -seed;
+    return seed;
 }

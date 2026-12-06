@@ -27,6 +27,9 @@ Player* player_create(void) {
     read_line(p->name, MAX_NAME_LEN);
     if (strlen(p->name) == 0) strcpy(p->name, "Безымянный");
 
+    p->level = 1;
+    p->exp = 0;
+    p->exp_to_next = 20;
     p->max_hp = 100;
     p->hp = 100;
     p->max_stamina = 50;
@@ -46,6 +49,19 @@ Player* player_create(void) {
         p->cook_box1[i] = ITEM_EMPTY;
         p->cook_box2[i] = ITEM_EMPTY;
     }
+
+    //Обнуляем
+    p->stats.total_steps = 0;
+    p->stats.trees_cut = 0;
+    p->stats.stones_mined = 0;
+    p->stats.monsters_killed = 0;
+    p->stats.max_floor_reached = 0;
+    p->stats.max_damage_dealt = 0;
+    p->stats.max_damage_taken = 0;
+    p->stats.min_floor_time = 999999.0;
+    p->stats.total_play_time = 0;
+
+    
     printf("Создан персонаж: %s (Адрес: %p)\n", p->name, (void*)p);
     return p;
 }
@@ -129,6 +145,9 @@ void player_print_card(const Player *p) {
     for (int i = 0; i < SLOT_COUNT; i++) {
         printf("  %s: %s\n", slot_names[i], p->equip.item_id[i] == ITEM_EMPTY ? "Пусто" : g_item_names[p->equip.item_id[i]]);
     }
+    printf("Статистика:\n");
+    printf("  Шагов: %d | Убито монстров: %d | Макс. этаж: %d\n", 
+           p->stats.total_steps, p->stats.monsters_killed, p->stats.max_floor_reached);
     printf("===============================\n");
 }
 
@@ -266,5 +285,28 @@ void player_inventory_menu(Player *p) {
                 printf("Неверный слот.\n");
             }
         }
+    }
+}
+void player_add_exp(Player *p, int amount) {
+    p->exp += amount;
+    printf("Получено %d опыта (Всего: %d/%d)\n", amount, p->exp, p->exp_to_next);
+    
+    while (p->exp >= p->exp_to_next) {
+        p->exp -= p->exp_to_next;
+        p->level++;
+        p->exp_to_next = p->level * 20;
+        if (p->max_hp < 400) {
+            p->max_hp += 5;
+            if (p->max_hp > 400) p->max_hp = 400;
+        }
+        if (p->max_stamina < 400) {
+            p->max_stamina += 10;
+            if (p->max_stamina > 400) p->max_stamina = 400;
+        }
+        p->hp = p->max_hp;
+        p->stamina = p->max_stamina;
+        
+        printf("\n*** НОВЫЙ УРОВЕНЬ: %d! ***\n", p->level);
+        printf("+5 HP (макс 400), +10 Стамины (макс 400). Здоровье восстановлено!\n");
     }
 }

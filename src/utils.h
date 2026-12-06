@@ -5,6 +5,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+//статы 
+typedef struct {
+    int total_steps;        // Всего шагов
+    int trees_cut;          // Убито деревьев
+    int stones_mined;       // Убито камней
+    int monsters_killed;    // Убито монстров
+    int max_floor_reached;  // Максимальный этаж
+    int max_damage_dealt;   // Макс нанесенный урон
+    int max_damage_taken;   // Макс полученный урон
+    double min_floor_time;  // Рекорд скорости этажа (в секундах)
+    double total_play_time; // Общее время в игре
+} Stats;
+
+int get_daily_seed(void);
+
+
 // ID предметов
 #define ITEM_EMPTY   0
 #define ITEM_WOOD    1
