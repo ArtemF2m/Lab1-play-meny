@@ -49,8 +49,8 @@ Player* player_create(void) {
         p->cook_box1[i] = ITEM_EMPTY;
         p->cook_box2[i] = ITEM_EMPTY;
     }
-
-    //Обнуляем
+    
+    // Обнуляем
     p->stats.total_steps = 0;
     p->stats.trees_cut = 0;
     p->stats.stones_mined = 0;
@@ -61,7 +61,6 @@ Player* player_create(void) {
     p->stats.min_floor_time = 999999.0;
     p->stats.total_play_time = 0;
 
-    
     printf("Создан персонаж: %s (Адрес: %p)\n", p->name, (void*)p);
     return p;
 }

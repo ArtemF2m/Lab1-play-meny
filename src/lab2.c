@@ -126,13 +126,17 @@ void action_move(Map *m, Player *p, char dir) {
     if (!interacted) {
         int moved = map_move(m, dir);
         if (moved) {
+            p->stats.total_steps++;
+
+            // Проверка на полный рюкзак
             int full_inv = 1;
             for (int i = 0; i < INV_SIZE; i++) {
                 if (p->inventory[i] == ITEM_EMPTY) { full_inv = 0; break; }
             }
-            
+
+            // Трата стамины за шаг
             if (full_inv) {
-                p->stamina -= 2; 
+                p->stamina -= 2;
                 if (p->stamina < 0) p->stamina = 0;
                 sprintf(g_last_event, "Рюкзак полон! Идти тяжело (-2 стамины).");
             } else {
@@ -140,17 +144,23 @@ void action_move(Map *m, Player *p, char dir) {
                 if (p->stamina < 0) p->stamina = 0;
                 sprintf(g_last_event, "Вы сделали шаг.");
             }
-            
+
+            // Переход на новый этаж
             if (m->map[m->hero_y][m->hero_x] == TOWER_STAIR_UP) {
+                if (m->floor + 1 > p->stats.max_floor_reached) {
+                    p->stats.max_floor_reached = m->floor + 1;
+                }
                 sprintf(g_last_event, "Вы поднялись на этаж %d!", m->floor + 1);
                 int reward = 10 * m->floor;
                 p->gold += reward;
-                p->stamina -= 5;
-                if (p->stamina < 0) p->stamina = 0;
-                g_hour++; if (g_hour >= 24) { g_hour -= 24; g_day++; }
-                int stamina_cost = 5;
-                if (full_inv) stamina_cost = 10;
+
+                // Трата стамины за переход 
+                int stamina_cost = full_inv ? 10 : 5;
                 p->stamina -= stamina_cost;
+                if (p->stamina < 0) p->stamina = 0;
+
+                g_hour++; if (g_hour >= 24) { g_hour -= 24; g_day++; }
+
                 int next_floor = m->floor + 1;
                 map_free(&m);
                 m = map_create(next_floor);
@@ -161,7 +171,7 @@ void action_move(Map *m, Player *p, char dir) {
                 const char *phrases[] = {"Ой! Там стена.", "Ай! Ушибся.", "Тут непролазная чаща!"};
                 sprintf(g_last_event, "%s", phrases[rand() % 3]);
             }
-            else if (cell == TOWER_MIRROR || cell == TOWER_MIRROR_H) 
+            else if (cell == TOWER_MIRROR || cell == TOWER_MIRROR_H)
                 sprintf(g_last_event, "Зеркало не пускает.");
         }
     }
