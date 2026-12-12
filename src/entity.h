@@ -6,6 +6,8 @@
 #define MAX_ENTITIES 200
 #define MAX_DROPS 100
 
+extern char g_item_symbols[MAX_ITEMS];
+
 typedef enum {
     ENT_NONE,
     ENT_TREE,

@@ -202,53 +202,15 @@ void map_print(const Map *m, const Player *p) {
             if (!m->mirror_broken) {
                 if (m->split_vertical && x > m->split_pos) {
                     int mx = m->width - 1 - x;
-                    
-                    int has_fire = 0;
-                    for (int i = 0; i < m->entity_count; i++) {
-                        if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE &&
-                            m->entities[i].x == mx && m->entities[i].y == y) {
-                            has_fire = 1; break;
-                        }
-                    }
-                    
-                    if (has_fire) {
-                        to_print = TOWER_CAMPFIRE;
-                    } else if (mx == m->hero_x && y == m->hero_y) {
-                        to_print = TOWER_MIRROR_HERO;
-                    } else if (m->map[y][mx] == TOWER_WALL) {
-                        to_print = TOWER_WALL;
-                    } else if (m->map[y][mx] == TOWER_SWITCH) { 
-                        to_print = TOWER_SWITCH;
-                    } else {
-                        to_print = ' ';
-                    }
-                    
+                    if (mx == m->hero_x && y == m->hero_y) to_print = TOWER_MIRROR_HERO;
+                    else to_print = m->map[y][mx];
                     putchar(to_print);
                     continue;
                 }
                 if (!m->split_vertical && y > m->split_pos) {
                     int my = m->height - 1 - y;
-                    
-                    int has_fire = 0;
-                    for (int i = 0; i < m->entity_count; i++) {
-                        if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE &&
-                            m->entities[i].x == x && m->entities[i].y == my) {
-                            has_fire = 1; break;
-                        }
-                    }
-                    
-                    if (has_fire) {
-                        to_print = TOWER_CAMPFIRE;
-                    } else if (x == m->hero_x && my == m->hero_y) {
-                        to_print = TOWER_MIRROR_HERO;
-                    } else if (m->map[my][x] == TOWER_WALL) {
-                        to_print = TOWER_WALL;
-                    } else if (m->map[my][x] == TOWER_SWITCH) { 
-                        to_print = TOWER_SWITCH;
-                    } else {
-                        to_print = ' ';
-                    }
-                    
+                    if (x == m->hero_x && my == m->hero_y) to_print = TOWER_MIRROR_HERO;
+                    else to_print = m->map[my][x];
                     putchar(to_print);
                     continue;
                 }
@@ -268,23 +230,12 @@ void map_print(const Map *m, const Player *p) {
                 if (!found) {
                     for (int i = 0; i < m->drop_count; i++) {
                         if (m->drops[i].is_alive && m->drops[i].x == x && m->drops[i].y == y) {
-                            if (m->drops[i].item_id == ITEM_WOOD) to_print = DROP_LOG;
-                            else if (m->drops[i].item_id == ITEM_STONE) to_print = DROP_STONE;
-                            else if (m->drops[i].item_id == ITEM_GOLD) to_print = DROP_GOLD;
-                            else if (m->drops[i].item_id == ITEM_GRASS) to_print = 'w';
-                            else if (m->drops[i].item_id == ITEM_BIG_BODY) to_print = 'O';
-                            else if (m->drops[i].item_id == ITEM_SMALL_BODY) to_print = '0';
-                            else if (m->drops[i].item_id == ITEM_TEA_BLACK || 
-                                     m->drops[i].item_id == ITEM_TEA_GREEN || 
-                                     m->drops[i].item_id == ITEM_TEA_RASPBERRY) {
-                                to_print = DROP_TEA;
-                            }
+                            to_print = g_item_symbols[m->drops[i].item_id];
                             break;
                         }
                     }
                 }
             }
-            
             if (to_print == '.') putchar(' ');
             else putchar(to_print);
         }

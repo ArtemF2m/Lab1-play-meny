@@ -50,7 +50,7 @@ Player* player_create(void) {
         p->cook_box2[i] = ITEM_EMPTY;
     }
     
-    // Обнуляем
+    // Обнуляем статистику (ДО return p!)
     p->stats.total_steps = 0;
     p->stats.trees_cut = 0;
     p->stats.stones_mined = 0;
@@ -67,6 +67,18 @@ Player* player_create(void) {
 
 void player_free(Player **p) {
     if (p && *p) {
+        // Выводим статистику перед очисткой
+        printf("\n===== Итоговая статистика =====\n");
+        printf("Шагов: %d | Деревьев: %d | Камней: %d\n", 
+               (*p)->stats.total_steps, (*p)->stats.trees_cut, (*p)->stats.stones_mined);
+        printf("Убито монстров: %d | Макс. этаж: %d\n", 
+               (*p)->stats.monsters_killed, (*p)->stats.max_floor_reached);
+        printf("Макс. нанесенный урон: %d | Макс. полученный урон: %d\n", 
+               (*p)->stats.max_damage_dealt, (*p)->stats.max_damage_taken);
+        printf("Рекорд скорости этажа: %.0f сек.\n", (*p)->stats.min_floor_time);
+        printf("Общее время в игре: %.0f сек.\n", (*p)->stats.total_play_time);
+        printf("=================================\n");
+        
         printf("Память структуры по адресу %p освобождена.\n", (void*)*p);
         free(*p);
         *p = NULL;
@@ -132,6 +144,7 @@ void player_equip_menu(Player *p) {
 void player_print_card(const Player *p) {
     printf("\n===== Карточка персонажа =====\n");
     printf("Имя: %s\n", p->name);
+    printf("Уровень: %d | Опыт: %d/%d\n", p->level, p->exp, p->exp_to_next);
     printf("HP: %d/%d | Стамина: %d/%d\n", p->hp, p->max_hp, p->stamina, p->max_stamina);
     printf("Атака: %d | Защита: %d\n", p->attack, p->defense);
     printf("Золото: %d\n", p->gold);
@@ -190,95 +203,32 @@ void player_inventory_menu(Player *p) {
                 
                 if (item_id == ITEM_EMPTY) {
                     printf("Слот пуст.\n");
-                // ... (старые проверки на чай, ягоды, мясо)
-                
-                } else if (item_id == ITEM_TEA_HERBAL) { // Чай из трав
-                    p->stamina += 20;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    printf("Вы выпили чай из трав. +20 стамины.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_COOKED_MEAT) { // Жареное мясо
-                    p->stamina += 50;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 15;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели жареное мясо. +50 стамины, +15 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_BIG_STEAK) { // Большой стейк
-                    p->stamina += 150;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 50;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели большой стейк! +150 стамины, +50 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_MEAT_SALAD) { // Мясо с салатом
-                    p->stamina += 60;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 20;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели мясо с салатом. +60 стамины, +20 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_RAW_MEAT) { // Непрожаренное мясо
-                    p->stamina -= 10;
-                    if (p->stamina < 0) p->stamina = 0;
-                    p->hp -= 30;
-                    printf("Вы съели непрожаренное мясо. -10 стамины, -30 HP. Фу!\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_BITTER_SALAD) { // Горький салат
-                    p->stamina -= 5;
-                    if (p->stamina < 0) p->stamina = 0;
-                    p->hp += 20;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели горький салат. -5 стамины, +20 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_DRY_BREAD) { // Сухой хлеб
-                    p->stamina += 10;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 10;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели сухой хлеб. +10 стамины, +10 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_SHAURMA) { // Шаурма
-                    p->stamina += 200;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 100;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("ЛЕГЕНДАРНАЯ ШАУРМА! +200 стамины, +100 HP. Пальчики оближешь!\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_WILD_TEA) { // Дикий чай
-                    p->stamina += 50;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 50;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы выпили дикий чай. +50 стамины, +50 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_DRIED_BERRIES) { // Сушеные ягоды
-                    p->stamina += 40;
-                    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-                    p->hp += 20;
-                    if (p->hp > p->max_hp) p->hp = p->max_hp;
-                    printf("Вы съели сушеные ягоды. +40 стамины, +20 HP.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_STONE_SOUP) { // Каменный суп
-                    p->stamina -= 10;
-                    if (p->stamina < 0) p->stamina = 0;
-                    p->hp -= 50;
-                    printf("Вы выпили каменный суп. -10 стамины, -50 HP. Зачем?!\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_SLOP) { // Бурда
-                    p->stamina -= 1;
-                    if (p->stamina < 0) p->stamina = 0;
-                    p->hp -= 1;
-                    printf("Вы съели бурду. -1 стамина, -1 HP. Гадость.\n");
-                    p->inventory[slot] = ITEM_EMPTY;
-                } else if (item_id == ITEM_MEAT) { // Сырое мясо (ИСПРАВЛЕНО)
-                    p->stamina -= 1;
-                    if (p->stamina < 0) p->stamina = 0;
-                    p->hp -= 25;
-                    printf("Вы съели сырое мясо. -1 стамина, -25 HP. Опасно!\n");
-                    p->inventory[slot] = ITEM_EMPTY;
                 } else {
-                    printf("Этот предмет нельзя использовать напрямую.\n");
+                    // Ищем эффект в загруженных данных
+                    int found_effect = 0;
+                    for (int i = 0; i < g_food_count; i++) {
+                        if (g_food_effects[i].item_id == item_id) {
+                            p->hp += g_food_effects[i].hp_change;
+                            if (p->hp > p->max_hp) p->hp = p->max_hp;
+                            if (p->hp < 0) p->hp = 0;
+                            
+                            p->stamina += g_food_effects[i].stamina_change;
+                            if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+                            if (p->stamina < 0) p->stamina = 0;
+                            
+                            printf("Вы съели %s. HP: %+d, Стамина: %+d\n", 
+                                   g_item_names[item_id], 
+                                   g_food_effects[i].hp_change, 
+                                   g_food_effects[i].stamina_change);
+                            
+                            p->inventory[slot] = ITEM_EMPTY;
+                            found_effect = 1;
+                            break;
+                        }
+                    }
+                    if (!found_effect) {
+                        printf("Этот предмет нельзя использовать напрямую.\n");
+                    }
                 }
             } else {
                 printf("Неверный слот.\n");
@@ -286,6 +236,7 @@ void player_inventory_menu(Player *p) {
         }
     }
 }
+
 void player_add_exp(Player *p, int amount) {
     p->exp += amount;
     printf("Получено %d опыта (Всего: %d/%d)\n", amount, p->exp, p->exp_to_next);

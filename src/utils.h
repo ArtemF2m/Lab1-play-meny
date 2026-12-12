@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+
+#define MAX_ITEMS 35
+#define MAX_NAME_LEN 32
+
 //статы 
 typedef struct {
     int total_steps;        // Всего шагов
@@ -20,6 +24,34 @@ typedef struct {
 
 int get_daily_seed(void);
 
+
+typedef struct {
+    int result_id;
+    int ingredients[10];
+    int ing_count;
+} Recipe;
+
+typedef struct {
+    int item_id;
+    int hp_change;
+    int stamina_change;
+} FoodEffect;
+
+typedef struct {
+    int item_id;
+    char name[32];
+    float weight;
+} ItemInfo;
+
+extern Recipe g_recipes[100];
+extern int g_recipe_count;
+extern FoodEffect g_food_effects[50];
+extern int g_food_count;
+extern float g_item_weights[MAX_ITEMS];
+
+void load_recipes(void);
+void load_food_effects(void);
+float get_item_weight(int item_id);
 
 // ID предметов
 #define ITEM_EMPTY   0
@@ -93,5 +125,5 @@ extern char g_last_event[256];
 int  read_int(int *value);
 void read_line(char *buf, int size);
 void load_item_names(void);
-
+void clear_screen(void);
 #endif
