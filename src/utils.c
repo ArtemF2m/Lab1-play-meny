@@ -11,7 +11,11 @@ int read_int(int *value) {
     while (getchar() != '\n'); 
     return 1;
 }
-
+void wait_enter(void) {
+    printf("Нажмите Enter, чтобы продолжить...");
+    char tmp[16];
+    fgets(tmp, sizeof(tmp), stdin);
+}
 void read_line(char *buf, int size) {
     if (fgets(buf, size, stdin)) {
         size_t len = strlen(buf);
@@ -27,7 +31,7 @@ void load_item_names(void) {
         " ", "L", "S", "s", "I", "W", "F", "R", "T", "G",
         "P", "K", "H", "C", "B", "U", "U", "U", "w", "O",
         "0", "y", "m", "U", "M", "S", "A", "R", "L", "B",
-        "★", "U", "y", "~", "?"
+        "★", "U", "y", "~",  "?", "Z", "j" 
     };
     for (int i = 0; i < MAX_ITEMS; i++) {
         g_item_symbols[i] = def_symbols[i][0];

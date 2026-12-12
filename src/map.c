@@ -191,9 +191,16 @@ void map_free(Map **m) {
 }
 
 void map_print(const Map *m, const Player *p) {
+    float total_weight = 0.0f;
+    for (int i = 0; i < INV_SIZE; i++) {
+        if (p->inventory[i] != ITEM_EMPTY) {
+            total_weight += get_item_weight(p->inventory[i]);
+        }
+    }
+    
     printf("\n===== Башня, этаж %d =====\n", m->floor);
-    printf("HP: %d/%d | Стамина: %d/%d | Золото: %d\n",
-           p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold);
+    printf("HP: %d/%d | Стамина: %d/%d | Вес: %.1f/20.0 | Золото: %d\n",
+           p->hp, p->max_hp, p->stamina, p->max_stamina, total_weight, p->gold);
     
     for (int y = 0; y < m->height; y++) {
         for (int x = 0; x < m->width; x++) {
