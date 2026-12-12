@@ -6,7 +6,7 @@
 #include <string.h>
 
 // ===== СНАЧАЛА ВСЕ КОНСТАНТЫ =====
-#define MAX_ITEMS 37
+#define MAX_ITEMS 43
 #define MAX_NAME_LEN 32
 
 // ID предметов
@@ -46,7 +46,13 @@
 #define ITEM_STONE_SOUP     33
 #define ITEM_SLOP           34
 #define ITEM_ROASTED_CRITTER 35
-#define ITEM_BERRY_PUREE      36
+#define ITEM_BERRY_PUREE     36
+#define ITEM_IRON_INGOT      37  // Железный слиток
+#define ITEM_IRON_PICKAXE    38  // Железная кирка
+#define ITEM_WHITE_COAL      39  // Белый уголь
+#define ITEM_NOODLES         40  // Лапша
+#define ITEM_TEA_BAG         41  // Чай из пакетика
+#define ITEM_LEATHER_SKIN    42  // Шкура
 
 // Символы карты
 #define TOWER_WALL       '*'
@@ -96,6 +102,12 @@ typedef struct {
     int exp_gain;
 } FoodEffect;
 
+typedef struct {
+    int item_id;
+    int sell_price;
+    int buy_price;
+} Price;
+
 // ===== ПОТОМ EXTERN-ПЕРЕМЕННЫЕ =====
 extern char g_item_names[MAX_ITEMS][MAX_NAME_LEN];
 extern char g_item_symbols[MAX_ITEMS];
@@ -106,6 +118,8 @@ extern Recipe g_recipes[100];
 extern int g_recipe_count;
 extern FoodEffect g_food_effects[50];
 extern int g_food_count;
+extern Price g_prices[100];
+extern int g_price_count;
 
 // ===== ПОТОМ ПРОТОТИПЫ ФУНКЦИЙ =====
 int  read_int(int *value);
@@ -113,8 +127,20 @@ void read_line(char *buf, int size);
 void load_item_names(void);
 void load_recipes(void);
 void load_food_effects(void);
+void load_prices(void);
 float get_item_weight(int item_id);
+int get_sell_price(int item_id);
+int get_buy_price(int item_id);
 int get_daily_seed(void);
 void clear_screen(void);
 void wait_enter(void);
+void clear_screen(void);
+void wait_enter(void);
+
+
+
+
+
+
+
 #endif

@@ -49,7 +49,9 @@ Player* player_create(void) {
         p->cook_box1[i] = ITEM_EMPTY;
         p->cook_box2[i] = ITEM_EMPTY;
     }
-    
+    for (int i = 0; i < CHEST_SIZE; i++) {  
+        p->chest[i] = ITEM_EMPTY;
+    }
     // Обнуляем статистику (ДО return p!)
     p->stats.total_steps = 0;
     p->stats.trees_cut = 0;
@@ -109,11 +111,28 @@ void player_update_stats(Player *p) {
 void player_equip_menu(Player *p) {
     int choice;
     while (1) {
+        clear_screen();
         printf("\n--- Управление снаряжением ---\n");
-        printf("[1] Надеть Шлем (ID: %d)\n", ITEM_HELMET);
-        printf("[2] Надеть Броню (ID: %d)\n", ITEM_CHEST);
-        printf("[3] Надеть Сапоги (ID: %d)\n", ITEM_BOOTS);
-        printf("[4] Снять всё\n");
+        printf("Текущая экипировка:\n");
+        const char *slot_names[] = {"Голова", "Тело", "Обувь"};
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            printf("  %s: %s\n", slot_names[i], 
+                   p->equip.item_id[i] == ITEM_EMPTY ? "Пусто" : g_item_names[p->equip.item_id[i]]);
+        }
+        
+        printf("\nИнвентарь (экипировка):\n");
+        int has_equip = 0;
+        for (int i = 0; i < INV_SIZE; i++) {
+            int id = p->inventory[i];
+            if (id == ITEM_HELMET || id == ITEM_CHEST || id == ITEM_BOOTS) {
+                printf("  [%d] %s\n", i, g_item_names[id]);
+                has_equip = 1;
+            }
+        }
+        if (!has_equip) printf("  (нет экипировки в рюкзаке)\n");
+        
+        printf("\n[1] Надеть предмет из рюкзака\n");
+        printf("[2] Снять всё\n");
         printf("[0] Назад\n");
         printf("Выбор: ");
 
@@ -121,22 +140,82 @@ void player_equip_menu(Player *p) {
 
         if (choice == 0) return;
         
-        if (choice >= 1 && choice <= 3) {
-            int item_id = (choice == 1) ? ITEM_HELMET : (choice == 2) ? ITEM_CHEST : ITEM_BOOTS;
+        if (choice == 1) {
+            int slot;
+            printf("Какой слот из рюкзака надеть? (0-%d): ", INV_SIZE - 1);
+            if (!read_int(&slot)) continue;
+            if (slot < 0 || slot >= INV_SIZE || p->inventory[slot] == ITEM_EMPTY) {
+                printf("Неверный слот или он пуст.\n");
+                wait_enter();
+                continue;
+            }
             
+            int item_id = p->inventory[slot];
             int hp_b, st_b;
-            EquipSlot slot;
-            player_get_item_stats(item_id, &hp_b, &st_b, &slot);
+            EquipSlot equip_slot;
+            player_get_item_stats(item_id, &hp_b, &st_b, &equip_slot);
             
-            p->equip.item_id[slot] = item_id;
+            if (hp_b == 0 && st_b == 0) {
+                printf("Этот предмет нельзя надеть (это не экипировка).\n");
+                wait_enter();
+                continue;
+            }
+            
+            // Если слот экипировки уже занят — вернём старый предмет в рюкзак
+            if (p->equip.item_id[equip_slot] != ITEM_EMPTY) {
+                int old_item = p->equip.item_id[equip_slot];
+                int free_slot = -1;
+                for (int i = 0; i < INV_SIZE; i++) {
+                    if (p->inventory[i] == ITEM_EMPTY) { free_slot = i; break; }
+                }
+                if (free_slot == -1) {
+                    printf("Рюкзак полон! Нельзя снять старую экипировку.\n");
+                    wait_enter();
+                    continue;
+                }
+                p->inventory[free_slot] = old_item;
+            }
+            
+            // Надеваем новый предмет
+            p->equip.item_id[equip_slot] = item_id;
+            p->inventory[slot] = ITEM_EMPTY;
             printf("Вы надели: %s\n", g_item_names[item_id]);
             player_update_stats(p);
+            wait_enter();
         } 
-        else if (choice == 4) {
+        else if (choice == 2) {
+            // Снять всё — вернуть в рюкзак
+            int all_fit = 1;
             for (int i = 0; i < SLOT_COUNT; i++) {
-                p->equip.item_id[i] = ITEM_EMPTY;
+                if (p->equip.item_id[i] != ITEM_EMPTY) {
+                    int free_slot = -1;
+                    for (int j = 0; j < INV_SIZE; j++) {
+                        if (p->inventory[j] == ITEM_EMPTY) { free_slot = j; break; }
+                    }
+                    if (free_slot == -1) { all_fit = 0; break; }
+                }
+            }
+            if (!all_fit) {
+                printf("Рюкзак полон! Нельзя снять всю экипировку.\n");
+                wait_enter();
+                continue;
+            }
+            
+            for (int i = 0; i < SLOT_COUNT; i++) {
+                if (p->equip.item_id[i] != ITEM_EMPTY) {
+                    int item = p->equip.item_id[i];
+                    for (int j = 0; j < INV_SIZE; j++) {
+                        if (p->inventory[j] == ITEM_EMPTY) {
+                            p->inventory[j] = item;
+                            break;
+                        }
+                    }
+                    p->equip.item_id[i] = ITEM_EMPTY;
+                }
             }
             player_update_stats(p);
+            printf("Вся экипировка снята.\n");
+            wait_enter();
         }
     }
 }
@@ -233,6 +312,90 @@ void player_inventory_menu(Player *p) {
             } else {
                 printf("Неверный слот.\n");
             }
+        }
+    }
+}
+
+void player_chest_menu(Player *p) {
+    int choice;
+    while (1) {
+        clear_screen();
+        printf("\n--- СУНДУК В ТАВЕРНЕ (40 слотов) ---\n");
+        printf("Золото: %d\n", p->gold);
+        printf("\nСодержимое сундука:\n");
+        int empty_chest = 1;
+        for (int i = 0; i < CHEST_SIZE; i++) {
+            if (p->chest[i] != ITEM_EMPTY) {
+                printf("  [%2d] %s\n", i, g_item_names[p->chest[i]]);
+                empty_chest = 0;
+            }
+        }
+        if (empty_chest) printf("  (сундук пуст)\n");
+        
+        printf("\nВаш рюкзак:\n");
+        int empty_inv = 1;
+        for (int i = 0; i < INV_SIZE; i++) {
+            if (p->inventory[i] != ITEM_EMPTY) {
+                printf("  [%2d] %s\n", i, g_item_names[p->inventory[i]]);
+                empty_inv = 0;
+            }
+        }
+        if (empty_inv) printf("  (рюкзак пуст)\n");
+        
+        printf("\n[1] Положить предмет из рюкзака в сундук\n");
+        printf("[2] Забрать предмет из сундука в рюкзак\n");
+        printf("[0] Назад\n");
+        printf("Выбор: ");
+        
+        if (!read_int(&choice)) continue;
+        
+        if (choice == 0) return;
+        
+        if (choice == 1) {
+            int slot;
+            printf("Какой слот рюкзака положить? (0-%d): ", INV_SIZE - 1);
+            if (!read_int(&slot)) continue;
+            if (slot < 0 || slot >= INV_SIZE || p->inventory[slot] == ITEM_EMPTY) {
+                printf("Неверный слот или он пуст.\n");
+                wait_enter();
+                continue;
+            }
+            int free_chest = -1;
+            for (int i = 0; i < CHEST_SIZE; i++) {
+                if (p->chest[i] == ITEM_EMPTY) { free_chest = i; break; }
+            }
+            if (free_chest == -1) {
+                printf("Сундук полон!\n");
+                wait_enter();
+                continue;
+            }
+            p->chest[free_chest] = p->inventory[slot];
+            p->inventory[slot] = ITEM_EMPTY;
+            printf("Предмет перемещён в сундук.\n");
+            wait_enter();
+        }
+        else if (choice == 2) {
+            int slot;
+            printf("Какой слот сундука забрать? (0-%d): ", CHEST_SIZE - 1);
+            if (!read_int(&slot)) continue;
+            if (slot < 0 || slot >= CHEST_SIZE || p->chest[slot] == ITEM_EMPTY) {
+                printf("Неверный слот или он пуст.\n");
+                wait_enter();
+                continue;
+            }
+            int free_inv = -1;
+            for (int i = 0; i < INV_SIZE; i++) {
+                if (p->inventory[i] == ITEM_EMPTY) { free_inv = i; break; }
+            }
+            if (free_inv == -1) {
+                printf("Рюкзак полон!\n");
+                wait_enter();
+                continue;
+            }
+            p->inventory[free_inv] = p->chest[slot];
+            p->chest[slot] = ITEM_EMPTY;
+            printf("Предмет перемещён в рюкзак.\n");
+            wait_enter();
         }
     }
 }

@@ -6,12 +6,14 @@
 #include "player.h"
 #include "map.h"
 #include "save.h"
+#include "achievements.h"
 
 int g_day = 1;
 int g_hour = 8;
 int g_minute = 0;
 
 void campfire_loop(Player *player, Map *m);
+void trade_district(Player **pp);
 
 void time_menu(Player **p) {
     int choice;
@@ -364,7 +366,6 @@ void campfire_loop(Player *player, Map *m) {
         printf(" @ ^   \n");
         printf("       \n");
         printf("Управление:\n");
-        printf("Управление:\n");
         printf("  [I] Инвентарь\n");
         printf("  [R] Приготовить в кастрюле\n");
         printf("  [1] Разделать тушу\n");
@@ -625,6 +626,8 @@ int main(void) {
     load_item_names();
     load_recipes();
     load_food_effects();
+    load_prices();          // <-- новое: цены для скупщика
+    load_achievements();    // <-- новое: достижения
     
     Player *player = NULL;
     int choice;
@@ -639,9 +642,10 @@ int main(void) {
         // Пункты, доступные только при наличии персонажа
         if (player) {
             printf("[2] Карточка персонажа\n");
-            printf("[3] Время и отдых\n");
+            printf("[3] Отдых в таверне\n");
             printf("[4] Управление снаряжением\n");
             printf("[5] Инвентарь\n");
+            printf("[6] Торговый район\n");
             printf("[9] Сохранить персонажа\n");
             printf("[10] Отправиться в приключение\n");
         }
@@ -687,11 +691,59 @@ int main(void) {
                 wait_enter();
                 break;
                 
-            case 3:
-                if (!player) { printf("Сначала создайте персонажа!\n"); wait_enter(); break; }
-                time_menu(&player);
+            case 3: {
+                // Отдых в таверне
+                int choice_t;
+                while (1) {
+                    clear_screen();
+                    printf("\n===== ТАВЕРНА =====\n");
+                    printf("Сейчас: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
+                    printf("[1] Посмотреть на часы\n");
+                    printf("[2] Ждать (промотать время)\n");
+                    printf("[3] Отдохнуть (2 часа, восстановить HP и стамину)\n");
+                    printf("[4] Лечь спать (до утра, полное восстановление)\n");
+                    printf("[5] Открыть сундук\n");   // <-- новое
+                    printf("[0] Назад\n");
+                    printf("Выбор: ");
+                    if (!read_int(&choice_t)) continue;
+                    
+                    if (choice_t == 0) break;
+                    
+                    if (choice_t == 1) {
+                        printf("Текущее время: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
+                        wait_enter();
+                    } else if (choice_t == 2) {
+                        int hours;
+                        printf("Сколько часов ждать? ");
+                        if (!read_int(&hours) || hours < 1) { printf("Ошибка.\n"); wait_enter(); continue; }
+                        if (g_hour + hours >= 26) { 
+                            printf("Нельзя ждать до 02:00 ночи! Нужно спать.\n");
+                        } else {
+                            g_hour += hours;
+                            if (g_hour >= 24) { g_hour -= 24; g_day++; }
+                            printf("Прошло %d ч. Время: День %d, %02d:%02d\n", hours, g_day, g_hour, g_minute);
+                        }
+                        wait_enter();
+                    } else if (choice_t == 3) {
+                        g_minute += 120;
+                        while (g_minute >= 60) { g_minute -= 60; g_hour++; }
+                        if (g_hour >= 24) { g_hour -= 24; g_day++; }
+                        player->hp = player->max_hp;
+                        player->stamina = player->max_stamina;
+                        printf("Вы отдохнули в таверне. +2 часа, HP и стамина восстановлены.\n");
+                        wait_enter();
+                    } else if (choice_t == 4) {
+                        g_day++; g_hour = 8; g_minute = 0;
+                        player->hp = player->max_hp;
+                        player->stamina = player->max_stamina;
+                        printf("Вы поспали. Время: День %d, 08:00. HP и стамина восстановлены.\n", g_day);
+                        wait_enter();
+                    } else if (choice_t == 5) {
+                        player_chest_menu(player);   // <-- новое: сундук
+                    }
+                }
                 break;
-                
+            }
             case 4:
                 if (!player) { printf("Сначала создайте персонажа!\n"); wait_enter(); break; }
                 player_equip_menu(player);
@@ -702,6 +754,10 @@ int main(void) {
                 player_inventory_menu(player);
                 break;
                 
+            case 6:
+                if (!player) { printf("Сначала создайте персонажа!\n"); wait_enter(); break; }
+                trade_district(&player);
+                break;
             case 9:
                 if (!player) { printf("Сначала создайте персонажа!\n"); wait_enter(); break; }
                 save_player(player, "save.txt");
@@ -750,4 +806,300 @@ int main(void) {
         }
     }
     return 0;
+}
+
+void trade_district(Player **pp) {
+    Player *p = *pp;
+    
+    // Проверка на время (рынок с 10 до 18)
+    if (g_hour < 10 || g_hour >= 18) {
+        printf("Рынок закрыт! Работает с 10:00 до 18:00.\n");
+        wait_enter();
+        return;
+    }
+    
+    int district_running = 1;
+    while (district_running) {
+        clear_screen();
+        printf("\n===== ТОРГОВЫЙ РАЙОН =====\n");
+        printf("Золото: %d\n", p->gold);
+        printf("[1] Лавка кузнеца\n");
+        printf("[2] Кафе\n");
+        printf("[3] Лавка мясника\n");
+        printf("[4] Лавка скупщика\n");
+        printf("[0] Назад\n");
+        printf("Выбор: ");
+        
+        int choice;
+        if (!read_int(&choice)) continue;
+        
+        switch (choice) {
+            case 1: { // Кузнец
+                int smith_running = 1;
+                while (smith_running) {
+                    clear_screen();
+                    printf("\n--- ЛАВКА КУЗНЕЦА ---\n");
+                    printf("Золото: %d\n", p->gold);
+                    printf("[1] Купить каменную кирку (15 золота)\n");
+                    printf("[2] Улучшить кирку до железной (5 золота + 3 слитка)\n");
+                    printf("[3] Купить белый уголь (10 золота, +12ч костру)\n");
+                    printf("[4] Продать дерево (2 золота)\n");
+                    printf("[5] Продать камень (1 золото)\n");
+                    printf("[6] Сковать железный слиток (3 железа)\n");
+                    printf("[0] Назад\n");
+                    printf("Выбор: ");
+                    int c;
+                    if (!read_int(&c)) continue;
+                    
+                    if (c == 0) { smith_running = 0; break; }
+                    
+                    if (c == 1) {
+                        if (p->gold >= 15) {
+                            p->gold -= 15;
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) {
+                                p->inventory[slot] = ITEM_PICKAXE;
+                                printf("Куплена каменная кирка!\n");
+                            } else printf("Рюкзак полон!\n");
+                        } else printf("Не хватает золота!\n");
+                        wait_enter();
+                    } else if (c == 2) {
+                        int has_iron = 0, has_pick = 0;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_IRON) has_iron++;
+                            if (p->inventory[i] == ITEM_PICKAXE) has_pick = 1;
+                        }
+                        if (p->gold >= 5 && has_iron >= 3 && has_pick) {
+                            p->gold -= 5;
+                            int removed = 0;
+                            for (int i = 0; i < INV_SIZE && removed < 3; i++) {
+                                if (p->inventory[i] == ITEM_IRON) { p->inventory[i] = ITEM_EMPTY; removed++; }
+                            }
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_PICKAXE) { p->inventory[i] = ITEM_IRON_PICKAXE; break; }
+                            printf("Кирка улучшена до железной!\n");
+                        } else printf("Нужно: 5 золота, 3 железа, каменная кирка.\n");
+                        wait_enter();
+                    } else if (c == 3) {
+                        if (p->gold >= 10) {
+                            p->gold -= 10;
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) {
+                                p->inventory[slot] = ITEM_WHITE_COAL;
+                                printf("Куплен белый уголь!\n");
+                            } else printf("Рюкзак полон!\n");
+                        } else printf("Не хватает золота!\n");
+                        wait_enter();
+                    } else if (c == 4) {
+                        int found = -1;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_WOOD) { found = i; break; }
+                        }
+                        if (found != -1) {
+                            p->inventory[found] = ITEM_EMPTY;
+                            p->gold += 2;
+                            printf("Дерево продано за 2 золота.\n");
+                        } else {
+                            printf("Нет дерева в рюкзаке!\n");
+                        }
+                        wait_enter();
+                        // break из switch — вернёмся в меню кузнеца
+                    } else if (c == 5) {
+                        int found = -1;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_STONE) { found = i; break; }
+                        }
+                        if (found != -1) {
+                            p->inventory[found] = ITEM_EMPTY;
+                            p->gold += 1;
+                            printf("Камень продан за 1 золото.\n");
+                        } else {
+                            printf("Нет камня в рюкзаке!\n");
+                        }
+                        wait_enter();
+                    } else if (c == 6) {
+                        int iron_count = 0;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_IRON) iron_count++;
+                        }
+                        if (iron_count >= 3) {
+                            int removed = 0;
+                            for (int i = 0; i < INV_SIZE && removed < 3; i++) {
+                                if (p->inventory[i] == ITEM_IRON) {
+                                    p->inventory[i] = ITEM_EMPTY;
+                                    removed++;
+                                }
+                            }
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) {
+                                p->inventory[slot] = ITEM_IRON_INGOT;
+                                printf("Вы сковали железный слиток!\n");
+                            } else {
+                                printf("Рюкзак полон! Слиток не влез.\n");
+                            }
+                        } else {
+                            printf("Нужно 3 куска железа (у вас %d).\n", iron_count);
+                        }
+                        wait_enter();
+                    }
+                }
+                break;
+            }
+                
+            case 2: { // Кафе
+                int cafe_running = 1;
+                while (cafe_running) {
+                    clear_screen();
+                    printf("\n--- КАФЕ ---\n");
+                    printf("Золото: %d\n", p->gold);
+                    printf("[1] Купить черный чай (15)\n");
+                    printf("[2] Купить зеленый чай (15)\n");
+                    printf("[3] Купить чай из пакетика (20)\n");
+                    printf("[4] Купить лапшу (25)\n");
+                    printf("[5] Купить жареное мясо (25)\n");
+                    printf("[6] Купить большой стейк (50)\n");
+                    printf("[7] Продать мясо (10)\n");
+                    printf("[8] Продать траву (2)\n");
+                    printf("[0] Назад\n");
+                    printf("Выбор: ");
+                    int c;
+                    if (!read_int(&c)) continue;
+                    
+                    if (c == 0) { cafe_running = 0; break; }
+                    
+                    int buy_id = 0, buy_cost = 0;
+                    if (c == 1) { buy_id = ITEM_TEA_BLACK; buy_cost = 15; }
+                    else if (c == 2) { buy_id = ITEM_TEA_GREEN; buy_cost = 15; }
+                    else if (c == 3) { buy_id = ITEM_TEA_BAG; buy_cost = 20; }
+                    else if (c == 4) { buy_id = ITEM_NOODLES; buy_cost = 25; }
+                    else if (c == 5) { buy_id = ITEM_COOKED_MEAT; buy_cost = 25; }
+                    else if (c == 6) { buy_id = ITEM_BIG_STEAK; buy_cost = 50; }
+                    
+                    if (buy_id != 0) {
+                        if (p->gold >= buy_cost) {
+                            p->gold -= buy_cost;
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) {
+                                p->inventory[slot] = buy_id;
+                                printf("Куплено: %s\n", g_item_names[buy_id]);
+                            } else printf("Рюкзак полон!\n");
+                        } else printf("Не хватает золота!\n");
+                        wait_enter();
+                    } else if (c == 7) {
+                        int found = -1;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_MEAT) { found = i; break; }
+                        }
+                        if (found != -1) {
+                            p->inventory[found] = ITEM_EMPTY;
+                            p->gold += 10;
+                            printf("Мясо продано за 10 золота.\n");
+                        } else {
+                            printf("Нет мяса!\n");
+                        }
+                        wait_enter();
+                    } else if (c == 8) {
+                        int found = -1;
+                        for (int i = 0; i < INV_SIZE; i++) {
+                            if (p->inventory[i] == ITEM_GRASS) { found = i; break; }
+                        }
+                        if (found != -1) {
+                            p->inventory[found] = ITEM_EMPTY;
+                            p->gold += 2;
+                            printf("Трава продана за 2 золота.\n");
+                        } else {
+                            printf("Нет травы!\n");
+                        }
+                        wait_enter();
+                    }
+                }
+                break;
+            }
+                
+            case 3: { // Мясник
+                int butcher_running = 1;
+                while (butcher_running) {
+                    clear_screen();
+                    printf("\n--- ЛАВКА МЯСНИКА ---\n");
+                    printf("Золото: %d\n", p->gold);
+                    printf("[1] Разделать малое тело (5 золота → 3 мяса + 1 шкура)\n");
+                    printf("[2] Разделать большое тело (5 золота → 5 мяса + 2 шкуры)\n");
+                    printf("[0] Назад\n");
+                    printf("Выбор: ");
+                    int c;
+                    if (!read_int(&c)) continue;
+                    
+                    if (c == 0) { butcher_running = 0; break; }
+                    
+                    if (c == 1 || c == 2) {
+                        if (p->gold < 5) { printf("Не хватает золота!\n"); wait_enter(); continue; }
+                        int body_id = (c == 1) ? ITEM_SMALL_BODY : ITEM_BIG_BODY;
+                        int meat_count = (c == 1) ? 3 : 5;
+                        int skin_count = (c == 1) ? 1 : 2;
+                        
+                        int found = -1;
+                        for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == body_id) { found = i; break; }
+                        if (found == -1) { printf("Нет тела в рюкзаке!\n"); wait_enter(); continue; }
+                        
+                        p->gold -= 5;
+                        p->inventory[found] = ITEM_EMPTY;
+                        
+                        int added_meat = 0, added_skin = 0;
+                        for (int m = 0; m < meat_count; m++) {
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) { p->inventory[slot] = ITEM_MEAT; added_meat++; }
+                        }
+                        for (int s = 0; s < skin_count; s++) {
+                            int slot = -1;
+                            for (int i = 0; i < INV_SIZE; i++) if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
+                            if (slot != -1) { p->inventory[slot] = ITEM_LEATHER; added_skin++; }
+                        }
+                        printf("Разделано! Мясо: %d, Шкуры: %d\n", added_meat, added_skin);
+                        wait_enter();
+                    }
+                }
+                break;
+            }
+                
+            case 4: { // Скупщик
+                int buyer_running = 1;
+                while (buyer_running) {
+                    clear_screen();
+                    printf("\n--- ЛАВКА СКУПЩИКА ---\n");
+                    printf("Золото: %d\n", p->gold);
+                    printf("Инвентарь:\n");
+                    for (int i = 0; i < INV_SIZE; i++) {
+                        if (p->inventory[i] != ITEM_EMPTY) {
+                            printf("  [%d] %s — %d золота\n", i, g_item_names[p->inventory[i]], 
+                                   get_sell_price(p->inventory[i]));
+                        }
+                    }
+                    printf("Какой слот продать? (-1 — отмена): ");
+                    int c;
+                    if (!read_int(&c)) continue;
+                    if (c == -1) { buyer_running = 0; break; }
+                    if (c >= 0 && c < INV_SIZE && p->inventory[c] != ITEM_EMPTY) {
+                        int price = get_sell_price(p->inventory[c]);
+                        p->gold += price;
+                        printf("Продано за %d золота.\n", price);
+                        p->inventory[c] = ITEM_EMPTY;
+                        wait_enter();
+                    }
+                }
+                break;
+            }
+                
+            case 0:
+                district_running = 0;
+                break;
+                
+            default:
+                printf("Нет такого пункта.\n");
+                wait_enter();
+        }
+    }
 }

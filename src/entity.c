@@ -89,22 +89,57 @@ void entity_free(Entity **entities) {
 }
 
 void spawn_drop(Drop *drops, int *drop_count, char **map, int width, int height, int x, int y, int item_id, int amount, Entity *entities, int entity_count) {
-    int dx[] = {0, 0, -1, 1, 1};
-    int dy[] = {0, -1, 0, 1, 0};
+    // Порядок: центр, 8 по часовой (радиус 1), 8 по часовой (радиус 2) = 17 клеток
+    int dx[17] = {0, 0, 1, 1, 1, 0, -1, -1, -1, 0, 1, 2, 2, 2, 1, 0, -1};
+    int dy[17] = {0, -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -1, 0, 1, 2, 2};
+    
+    // На самом деле для радиуса 2 нужно 16 клеток по кольцу, но мы сделаем проще:
+    // сначала центр, потом радиус 1 (8 клеток), потом радиус 2 (16 клеток)
     
     for (int a = 0; a < amount; a++) {
         if (*drop_count >= MAX_DROPS) return;
         int placed = 0;
         
-        for (int i = 0; i < 5 && !placed; i++) {
-            int nx = x + dx[i];
-            int ny = y + dy[i];
-            
+        // 1. Центр
+        if (!placed) {
+            int nx = x, ny = y;
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                char cell = map[ny][nx];
+                if (cell != TOWER_WALL && cell != TOWER_MIRROR && cell != TOWER_MIRROR_H) {
+                    int occupied_by_entity = 0;
+                    for (int e = 0; e < entity_count; e++) {
+                        if (entities[e].is_alive && entities[e].x == nx && entities[e].y == ny) {
+                            occupied_by_entity = 1;
+                            break;
+                        }
+                    }
+                    int occupied_by_drop = 0;
+                    for (int j = 0; j < *drop_count; j++) {
+                        if (drops[j].x == nx && drops[j].y == ny) { occupied_by_drop = 1; break; }
+                    }
+                    if (!occupied_by_entity && !occupied_by_drop) {
+                        drops[*drop_count].x = nx;
+                        drops[*drop_count].y = ny;
+                        drops[*drop_count].item_id = item_id;
+                        drops[*drop_count].is_alive = 1;
+                        (*drop_count)++;
+                        placed = 1;
+                    }
+                }
+            }
+        }
+        
+        // 2. Радиус 1: 8 клеток по часовой
+        int dx1[] = {0, 1, 1, 1, 0, -1, -1, -1};
+        int dy1[] = {-1, -1, 0, 1, 1, 1, 0, -1};
+        for (int i = 0; i < 8 && !placed; i++) {
+            int nx = x + dx1[i];
+            int ny = y + dy1[i];
             if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
             
             char cell = map[ny][nx];
             if (cell == TOWER_WALL || cell == TOWER_MIRROR || cell == TOWER_MIRROR_H) continue;
-
+            
             int occupied_by_entity = 0;
             for (int e = 0; e < entity_count; e++) {
                 if (entities[e].is_alive && entities[e].x == nx && entities[e].y == ny) {
@@ -113,7 +148,7 @@ void spawn_drop(Drop *drops, int *drop_count, char **map, int width, int height,
                 }
             }
             if (occupied_by_entity) continue;
-
+            
             int occupied_by_drop = 0;
             for (int j = 0; j < *drop_count; j++) {
                 if (drops[j].x == nx && drops[j].y == ny) { occupied_by_drop = 1; break; }
@@ -128,7 +163,41 @@ void spawn_drop(Drop *drops, int *drop_count, char **map, int width, int height,
             placed = 1;
         }
         
-        if (!placed) break; 
+        // 3. Радиус 2: 16 клеток по часовой
+        int dx2[] = {0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1};
+        int dy2[] = {-2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2};
+        for (int i = 0; i < 16 && !placed; i++) {
+            int nx = x + dx2[i];
+            int ny = y + dy2[i];
+            if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+            
+            char cell = map[ny][nx];
+            if (cell == TOWER_WALL || cell == TOWER_MIRROR || cell == TOWER_MIRROR_H) continue;
+            
+            int occupied_by_entity = 0;
+            for (int e = 0; e < entity_count; e++) {
+                if (entities[e].is_alive && entities[e].x == nx && entities[e].y == ny) {
+                    occupied_by_entity = 1;
+                    break;
+                }
+            }
+            if (occupied_by_entity) continue;
+            
+            int occupied_by_drop = 0;
+            for (int j = 0; j < *drop_count; j++) {
+                if (drops[j].x == nx && drops[j].y == ny) { occupied_by_drop = 1; break; }
+            }
+            if (occupied_by_drop) continue;
+            
+            drops[*drop_count].x = nx;
+            drops[*drop_count].y = ny;
+            drops[*drop_count].item_id = item_id;
+            drops[*drop_count].is_alive = 1;
+            (*drop_count)++;
+            placed = 1;
+        }
+        
+        if (!placed) break; // Если все 25 клеток заняты — дроп пропадает
     }
 }
 
@@ -150,7 +219,7 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
     if (e->type == ENT_TREE || e->type == ENT_ROCK || e->type == ENT_STONE) {
         int has_pickaxe = 0;
         for (int i = 0; i < INV_SIZE; i++) {
-            if (p->inventory[i] == ITEM_PICKAXE) {
+            if (p->inventory[i] == ITEM_PICKAXE || p->inventory[i] == ITEM_IRON_PICKAXE) {
                 has_pickaxe = 1;
                 break;
             }
@@ -161,12 +230,20 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
             return 1; 
         }
 
-        e->hp -= p->attack;
+        int damage = (p->inventory[0] == ITEM_IRON_PICKAXE) ? 10 : p->attack;
+        // (упрощенно: если в слоте 0 железная кирка, урон 10, иначе обычный)
+        // Но лучше проверять наличие железной кирки в любом слоте — сделаем чуть позже.
+        for (int i = 0; i < INV_SIZE; i++) {
+            if (p->inventory[i] == ITEM_IRON_PICKAXE) { damage = 10; break; }
+        }
+
+        e->hp -= damage;
         if (e->hp <= 0) {
             e->is_alive = 0;
-            if (e->type == ENT_TREE) p->stats.trees_cut++;           // ДЕРЕВЬЯ
-            else if (e->type == ENT_ROCK || e->type == ENT_STONE) p->stats.stones_mined++; //КАМНИ
-            player_add_exp(p, 15); 
+            if (e->type == ENT_TREE) p->stats.trees_cut++;
+            else if (e->type == ENT_ROCK || e->type == ENT_STONE) p->stats.stones_mined++;
+            player_add_exp(p, 15);
+            
             if (e->type == ENT_TREE) {
                 spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_WOOD, 1, entities, count);
                 sprintf(g_last_event, "Хрясь! Дерево упало. Подберите бревно (L).");
@@ -174,9 +251,23 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
                 int amount = 2 + rand() % 2;
                 spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_STONE, amount, entities, count);
                 sprintf(g_last_event, "БАБАХ! Валун разлетелся на %d камня(ей).", amount);
+
+                // 50% шанс выпадения железа (до 6 кусочков)
+                if (rand() % 2 == 0) {
+                    int iron_amount = 1 + rand() % 6;
+                    spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_IRON, iron_amount, entities, count);
+                    sprintf(g_last_event, "БАБАХ! Валун разлетелся на %d камня(ей) и %d железа!", amount, iron_amount);
+                }
             } else if (e->type == ENT_STONE) {
                 spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_STONE, 1, entities, count);
                 sprintf(g_last_event, "Бам! Камень разбился. Подберите камень (S).");
+
+                // 25% шанс выпадения железа (до 3 кусочков)
+                if (rand() % 4 == 0) {
+                    int iron_amount = 1 + rand() % 3;
+                    spawn_drop(drops, drop_count, map, width, height, e->x, e->y, ITEM_IRON, iron_amount, entities, count);
+                    sprintf(g_last_event, "Бам! Камень разбился. Выпало %d железа!", iron_amount);
+                }
             }
         } else {
             const char *name = "камень";
@@ -259,7 +350,6 @@ int entity_interact(Entity *entities, int count, Player *p, int target_x, int ta
         return 1;
     }
     
-    // Костёр не взаимодействует при ударе, к нему нужен другой подход
     if (e->type == ENT_CAMPFIRE) {
         sprintf(g_last_event, "Это костёр. Нажмите U, чтобы отдохнуть у него.");
         return 1;
@@ -348,7 +438,7 @@ void place_campfire(Entity **entities, int *entity_count, char **map, int width,
         e.symbol = '^';
         e.x = cx;
         e.y = cy;
-        e.hp = e.max_hp = 300;// 300 минут  
+        e.hp = e.max_hp = 300;
         e.attack = 0;
         e.drop_item_id = ITEM_EMPTY;
         e.is_alive = 1;
