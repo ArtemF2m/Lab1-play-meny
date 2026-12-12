@@ -35,6 +35,7 @@ typedef struct {
     int item_id;
     int hp_change;
     int stamina_change;
+    int exp_gain;
 } FoodEffect;
 
 typedef struct {

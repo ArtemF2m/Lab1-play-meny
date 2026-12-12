@@ -119,16 +119,16 @@ void load_food_effects(void) {
     while (fgets(line, sizeof(line), f)) {
         if (line[0] == '#' || line[0] == '\n') continue;
         
-        int id, hp, stam;
-        if (sscanf(line, "%d %d %d", &id, &hp, &stam) == 3) {
+        int id, hp, stam, exp;
+        if (sscanf(line, "%d %d %d %d", &id, &hp, &stam, &exp) >= 3) {
             g_food_effects[g_food_count].item_id = id;
             g_food_effects[g_food_count].hp_change = hp;
             g_food_effects[g_food_count].stamina_change = stam;
+            g_food_effects[g_food_count].exp_gain = (sscanf(line, "%*d %*d %*d %d", &exp) == 1) ? exp : 0;
             g_food_count++;
         }
     }
     fclose(f);
-    printf("Загружено эффектов еды: %d\n", g_food_count);
 }
 
 float get_item_weight(int item_id) {

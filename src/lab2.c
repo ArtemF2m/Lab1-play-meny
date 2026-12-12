@@ -16,6 +16,7 @@ void campfire_loop(Player *player, Map *m);
 void time_menu(Player **p) {
     int choice;
     while (1) {
+        clear_screen();
         printf("\n--- Время ---\n");
         printf("Сейчас: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
         printf("[1] Посмотреть на часы\n");
@@ -128,7 +129,6 @@ void action_move(Map *m, Player *p, char dir) {
         if (moved) {
             p->stats.total_steps++;
 
-            // Считаем общий вес инвентаря
             float total_weight = 0.0f;
             for (int i = 0; i < INV_SIZE; i++) {
                 if (p->inventory[i] != ITEM_EMPTY) {
@@ -136,7 +136,6 @@ void action_move(Map *m, Player *p, char dir) {
                 }
             }
 
-            // Перегруз, если больше 20 кг
             if (total_weight > 20.0f) {
                 p->stamina -= 2;
                 if (p->stamina < 0) p->stamina = 0;
@@ -147,7 +146,6 @@ void action_move(Map *m, Player *p, char dir) {
                 sprintf(g_last_event, "Вы сделали шаг.");
             }
 
-            // Переход на новый этаж
             if (m->map[m->hero_y][m->hero_x] == TOWER_STAIR_UP) {
                 if (m->floor + 1 > p->stats.max_floor_reached) {
                     p->stats.max_floor_reached = m->floor + 1;
@@ -156,7 +154,6 @@ void action_move(Map *m, Player *p, char dir) {
                 int reward = 10 * m->floor;
                 p->gold += reward;
 
-                // Стоимость перехода зависит от перегруза
                 int stamina_cost = (total_weight > 20.0f) ? 10 : 5;
                 p->stamina -= stamina_cost;
                 if (p->stamina < 0) p->stamina = 0;
@@ -214,51 +211,43 @@ void adventure_loop(Player *player, unsigned int seed) {
             }
             continue;
         }
-        if (strcmp(buf, "ii\n") == 0 || strcmp(buf, "II\n") == 0 ||
-            strcmp(buf, "ii") == 0 || strcmp(buf, "II") == 0) {
-            printf("\n===== Секретный Листок выжившего =====\n");
-            printf("Символы на карте:\n");
+        if ((buf[0] == 'i' || buf[0] == 'I') && (buf[1] == 'i' || buf[1] == 'I')) {
+            clear_screen();
+            printf("\n===== СЕКРЕТНАЯ ШПАРГАЛКА =====\n");
+            printf("\n--- ВСЕ ПРЕДМЕТЫ (ID, Название, Вес) ---\n");
+            for (int i = 0; i < MAX_ITEMS; i++) {
+                if (i == ITEM_EMPTY) continue;
+                printf("  [%d] %-20s вес: %.2f\n", i, g_item_names[i], get_item_weight(i));
+            }
+            printf("\n--- ВСЕ РЕЦЕПТЫ (по названиям) ---\n");
+            for (int r = 0; r < g_recipe_count; r++) {
+                printf("  %s = ", g_item_names[g_recipes[r].result_id]);
+                for (int j = 0; j < g_recipes[r].ing_count; j++) {
+                    printf("%s", g_item_names[g_recipes[r].ingredients[j]]);
+                    if (j < g_recipes[r].ing_count - 1) printf(" + ");
+                }
+                printf("\n");
+            }
+            printf("\n--- СИМВОЛЫ НА КАРТЕ ---\n");
             printf("  @ — Вы (игрок)\n");
-            printf("  * — Дерево (ломается киркой, дропает бревно L)\n");
-            printf("  # — Камень (ломается киркой, дропает камень S)\n");
-            printf("  R — Валун (прочный, дропает 2-3 камня S)\n");
-            printf("  T — Дерево (ломается киркой, дропает бревно L)\n");
-            printf("  M — Монстр Родитель r (бьёт в ответ, дропает O и золото G)\n");
-            printf("  r — Пугливый зверёк Ребёнок M (убегает, дропает 0, золото G и чай U)\n");
-            printf("  + — Куст ягод (собирается, даёт ягоды в рюкзак)\n");
-            printf("  w — Трава (собирается, даёт траву в рюкзак)\n");
-            printf("  ^ — Костёр (нажмите U рядом, чтобы открыть меню костра)\n");
-            printf("  X — Рычаг (разбивает зеркало, открывая вторую половину)\n");
+            printf("  * — Дерево\n");
+            printf("  # — Камень\n");
+            printf("  R — Валун\n");
+            printf("  M — Монстр\n");
+            printf("  r — Зверёк\n");
+            printf("  + — Куст ягод\n");
+            printf("  w — Трава\n");
+            printf("  ^ — Костёр (нажмите U рядом)\n");
+            printf("  X — Рычаг\n");
             printf("  | или - — Зеркальная стена\n");
-            printf("  H — Лестница вверх (новый этаж)\n");
-            printf("  D — Лестница вниз (выход домой, нажмите Q)\n");
-            printf("  L — Бревно (дроп с дерева)\n");
-            printf("  S — Камень (дроп с камня/валуна)\n");
-            printf("  G — Золото (дроп с монстров/зверьков)\n");
-            printf("  O — Большое тело (дроп с монстра)\n");
-            printf("  0 — Маленькое тело (дроп с зверька)\n");
-            printf("  U — Разные виды чая (дроп со зверька)\n");
-            
-            printf("\nРецепты крафта (на костре):\n");
-            printf("  Трава + Трава = Чай из трав (+20 стамины)\n");
-            printf("  Мясо = Жареное мясо (+50 стамины, +15 HP)\n");
-            printf("  Мясо + Мясо = Большой стейк (+150 стамины, +50 HP)\n");
-            printf("  Мясо + Трава = Мясо с салатом (+60 стамины, +20 HP)\n");
-            printf("  Мясо + Мясо + Мясо = Непрожаренное мясо (-10 стамины, -30 HP)\n");
-            printf("  Трава + Трава + Трава = Горький салат (-5 стамины, +20 HP)\n");
-            printf("  Трава x4 = Сухой хлеб (+10 стамины, +10 HP)\n");
-            printf("  Сухой хлеб + Жареное мясо + Трава x2 = ЛЕГЕНДАРНАЯ ШАУРМА (+200 стамины, +100 HP)\n");
-            printf("  Трава + Ягоды = Дикий чай (+50 стамины, +50 HP)\n");
-            printf("  Ягоды + Ягоды = Кустик сушеных ягод (+40 стамины, +20 HP)\n");
-            printf("  Трава + Камень = Каменный суп (-10 стамины, -50 HP)\n");
-            printf("  Любая другая комбинация = Бурда (-1 стамина, -1 HP)\n");
+            printf("  H — Лестница вверх\n");
+            printf("  D — Лестница вниз\n");
             printf("========================\n\n");
             continue;
         }
         if (dir == 'I') { player_inventory_menu(player); continue; }
         if (dir == 'E') { action_pickup(m, player); continue; }
         if (dir == 'U') {
-            // Проверяем, есть ли рядом костёр
             int near_fire = 0;
             for (int i = 0; i < m->entity_count; i++) {
                 if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
@@ -272,11 +261,10 @@ void adventure_loop(Player *player, unsigned int seed) {
             }
 
             if (near_fire) {
-                // Запускаем режим костра
-                campfire_loop(player, m); // Передаём карту, чтобы знать, сколько горит костёр
+                clear_screen();
+                campfire_loop(player, m);
                 continue;
             } else {
-                // Если костра нет, пьём чай
                 action_drink_tea(player);
                 continue;
             }
@@ -289,7 +277,6 @@ void adventure_loop(Player *player, unsigned int seed) {
 
         action_move(m, player, dir);
         
-        // Тратим время
         g_minute++;
         if (g_minute >= 60) {
             g_minute = 0;
@@ -299,7 +286,6 @@ void adventure_loop(Player *player, unsigned int seed) {
             }
         }
 
-        // Уменьшаем таймер костра
         for (int i = 0; i < m->entity_count; i++) {
             if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
                 m->entities[i].hp--;
@@ -370,7 +356,7 @@ void campfire_loop(Player *player, Map *m) {
         printf(" @ ^   \n");
         printf("       \n");
         printf("Управление:\n");
-        printf("[U] Выпить чай, [R] Приготовить в контейнере, [1] Разделать тушу, [2] Открыть контейнер, [10] Подкинуть дров, [Q] Назад\n");
+        printf("[I] Инвентарь, [R] Приготовить в кастрюле, [1] Разделать тушу, [2] Открыть кастрюлю, [9] Отдохнуть, [10] Подкинуть дров, [Q] Назад\n");
         printf("Ход: ");
 
         char buf[16];
@@ -405,20 +391,36 @@ void campfire_loop(Player *player, Map *m) {
         if (dir == 'Q') {
             printf("Вы возвращаетесь на карту.\n");
             running = 0;
-        } else if (dir == 'U') {
-            action_drink_tea(player);
+        } else if (dir == 'I') {
+            player_inventory_menu(player);
+        } else if (dir == '9') {
+            g_minute += 120;
+            while (g_minute >= 60) { g_minute -= 60; g_hour++; }
+            if (g_hour >= 24) { g_hour -= 24; g_day++; }
+            player->stamina += 20;
+            if (player->stamina > player->max_stamina) player->stamina = player->max_stamina;
+            printf("Вы отдохнули. Прошло 2 часа. Стамина +20. Время: День %d, %02d:%02d\n", g_day, g_hour, g_minute);
+            
+            for (int i = 0; i < m->entity_count; i++) {
+                if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
+                    m->entities[i].hp -= 120;
+                    if (m->entities[i].hp <= 0) {
+                        m->entities[i].is_alive = 0;
+                        printf("\n*** Костёр погас... ***\n");
+                    }
+                }
+            }
         } else if (dir == '2') {
-            // === ВЫБОР КОНТЕЙНЕРА ===
             int box_num;
-            printf("\nКакой контейнер открыть?\n[1] Контейнер 1\n[2] Контейнер 2\n[0] Отмена\nВыбор: ");
+            printf("\nКакую кастрюлю открыть?\n[1] Кастрюля 1\n[2] Кастрюля 2\n[0] Отмена\nВыбор: ");
             if (!read_int(&box_num)) continue;
             if (box_num != 1 && box_num != 2) continue;
             
             int *box = (box_num == 1) ? player->cook_box1 : player->cook_box2;
             
             while (1) {
-                printf("\n--- Контейнер %d ---\n", box_num);
-                printf("Содержимое контейнера:\n");
+                printf("\n--- Кастрюля %d ---\n", box_num);
+                printf("Содержимое кастрюли:\n");
                 for (int i = 0; i < COOK_SLOTS; i++) {
                     printf("  [%d] %s\n", i, g_item_names[box[i]]);
                 }
@@ -448,16 +450,16 @@ void campfire_loop(Player *player, Map *m) {
                         if (box[i] == ITEM_EMPTY) {
                             box[i] = player->inventory[slot];
                             player->inventory[slot] = ITEM_EMPTY;
-                            printf("Предмет перемещен в контейнер.\n");
+                            printf("Предмет перемещен в кастрюлю.\n");
                             placed = 1;
                             break;
                         }
                     }
-                    if (!placed) printf("Контейнер полон!\n");
+                    if (!placed) printf("Кастрюля полна!\n");
                 } 
                 else if (action == 2) {
                     int slot;
-                    printf("Какой слот в контейнере? (0-%d): ", COOK_SLOTS - 1);
+                    printf("Какой слот в кастрюле? (0-%d): ", COOK_SLOTS - 1);
                     if (!read_int(&slot)) continue;
                     if (slot < 0 || slot >= COOK_SLOTS || box[slot] == ITEM_EMPTY) {
                         printf("Неверный слот или он пуст.\n");
@@ -477,15 +479,13 @@ void campfire_loop(Player *player, Map *m) {
                 }
             }
         } else if (dir == 'R') {
-            // === ГОТОВКА В КОНТЕЙНЕРЕ ===
             int box_num;
-            printf("В каком контейнере готовить? [1] или [2]: ");
+            printf("В какой кастрюле готовить? [1] или [2]: ");
             if (!read_int(&box_num)) continue;
             if (box_num != 1 && box_num != 2) continue;
             
             int *box = (box_num == 1) ? player->cook_box1 : player->cook_box2;
             
-            // Собираем ингредиенты
             int ingredients[10];
             int ing_count = 0;
             for (int i = 0; i < COOK_SLOTS; i++) {
@@ -495,11 +495,10 @@ void campfire_loop(Player *player, Map *m) {
             }
             
             if (ing_count == 0) {
-                printf("Контейнер пуст! Нечего готовить.\n");
+                printf("Кастрюля пуста! Нечего готовить.\n");
                 continue;
             }
             
-            // Ищем рецепт по файлу
             int result_id = ITEM_EMPTY;
             
             for (int r = 0; r < g_recipe_count; r++) {
@@ -526,26 +525,20 @@ void campfire_loop(Player *player, Map *m) {
                 }
             }
             
-            // Если ничего не подошло — бурда
             if (result_id == ITEM_EMPTY) {
                 result_id = ITEM_SLOP;
             }
             
-            // Опыт за готовку
-            if (result_id == ITEM_TEA_HERBAL) player_add_exp(player, 5);
-            else if (result_id == ITEM_COOKED_MEAT) player_add_exp(player, 8);
-            else if (result_id == ITEM_MEAT_SALAD) player_add_exp(player, 12);
-            else if (result_id == ITEM_BITTER_SALAD) player_add_exp(player, 10);
-            else if (result_id == ITEM_DRIED_BERRIES) player_add_exp(player, 15);
-            else if (result_id == ITEM_WILD_TEA) player_add_exp(player, 18);
-            else if (result_id == ITEM_BIG_STEAK) player_add_exp(player, 25);
-            else if (result_id == ITEM_DRY_BREAD) player_add_exp(player, 20);
-            else if (result_id == ITEM_SHAURMA) player_add_exp(player, 100);
-            else if (result_id == ITEM_RAW_MEAT) player_add_exp(player, 5);
-            else if (result_id == ITEM_STONE_SOUP) player_add_exp(player, 5);
-            else if (result_id == ITEM_SLOP) player_add_exp(player, 2);
+            // Опыт за готовку (читаем из food.txt!)
+            for (int i = 0; i < g_food_count; i++) {
+                if (g_food_effects[i].item_id == result_id) {
+                    if (g_food_effects[i].exp_gain > 0) {
+                        player_add_exp(player, g_food_effects[i].exp_gain);
+                    }
+                    break;
+                }
+            }
             
-            // Кладем в инвентарь
             int slot = -1;
             for (int i = 0; i < INV_SIZE; i++) {
                 if (player->inventory[i] == ITEM_EMPTY) { slot = i; break; }
@@ -557,12 +550,10 @@ void campfire_loop(Player *player, Map *m) {
                 printf("\nВы приготовили: %s, но рюкзак полон! Блюдо пропало.\n", g_item_names[result_id]);
             }
             
-            // Очищаем контейнер
             for (int i = 0; i < COOK_SLOTS; i++) {
                 box[i] = ITEM_EMPTY;
             }
             
-            // Тратим костёр
             for (int i = 0; i < m->entity_count; i++) {
                 if (m->entities[i].is_alive && m->entities[i].type == ENT_CAMPFIRE) {
                     m->entities[i].hp -= 120;
@@ -573,7 +564,6 @@ void campfire_loop(Player *player, Map *m) {
                 }
             }
             
-            // Отдых +2 часа
             g_minute += 120;
             while (g_minute >= 60) { g_minute -= 60; g_hour++; }
             if (g_hour >= 24) { g_hour -= 24; g_day++; }
@@ -625,6 +615,7 @@ int main(void) {
     int choice;
 
     while (1) {
+        clear_screen();
         printf("\n===== Главное меню =====\n");
         printf("[1] Создать / загрузить персонажа\n");
         printf("[2] Карточка персонажа\n");
@@ -668,6 +659,7 @@ int main(void) {
                 
             case 2:
                 if (!player) { printf("Сначала создайте или загрузите персонажа!\n"); break; }
+                clear_screen();
                 player_print_card(player);
                 break;
                 
